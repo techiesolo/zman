@@ -121,7 +121,7 @@ export function RequestEditor({ tabId }: { tabId: string }) {
     {
       label: "Save as…",
       icon: <SaveAll size={14} />,
-      onSelect: () => app.openDialog({ type: "saveAs", tabId, closeAfter: false }),
+      onSelect: () => app.openDialog({ type: "saveAs", tabId }),
     },
     {
       label: "Revert changes",

@@ -1,8 +1,10 @@
 import { File as FileIcon, Trash2, X } from "lucide-react";
-import { useRef } from "react";
+import { useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { backend } from "../../backend";
+import { KV_KEY_DEFAULT, kvKeyFromPointer } from "../../lib/layout";
 import { newId } from "../../model/factory";
 import type { FormPart, KV } from "../../model/types";
+import { useApp } from "../../store/app";
 import { VarInput } from "./VarInput";
 
 interface KVTableProps<T extends KV> {
@@ -53,11 +55,44 @@ export function KVTable<T extends KV>({
   };
   const remove = (id: string) => onChange(rows.filter((row) => row.id !== id));
 
-  const columns = `${fixedKeys ? "" : "30px "}minmax(0,1fr) minmax(0,1.4fr)${fixedKeys ? "" : " 30px"}`;
+  const table = useRef<HTMLDivElement>(null);
+  const kvKey = useApp((s) => s.layout.kvKey);
+  const side = fixedKeys ? 0 : 30;
+  const columns = `${fixedKeys ? "" : "30px "}minmax(0,${kvKey}fr) minmax(0,${1 - kvKey}fr)${fixedKeys ? "" : " 30px"}`;
+
+  const startColumnDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const handle = event.currentTarget;
+    handle.setPointerCapture(event.pointerId);
+    const move = (ev: PointerEvent) => {
+      const rect = table.current?.getBoundingClientRect();
+      if (!rect) return;
+      useApp.getState().setLayout({ kvKey: kvKeyFromPointer(ev.clientX, rect.left, rect.width, side, side) });
+    };
+    const stop = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", stop);
+      handle.removeEventListener("pointercancel", stop);
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", stop);
+    handle.addEventListener("pointercancel", stop);
+  };
+
   const cell = "flex min-w-0 items-center border-l border-line";
 
   return (
-    <div role="table" aria-label={ariaLabel} className="rounded-md border border-line text-[13px]">
+    <div ref={table} role="table" aria-label={ariaLabel} className="relative rounded-md border border-line text-[13px]">
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize columns"
+        title="Drag to resize, double-click to reset"
+        className="absolute inset-y-0 z-10 w-[7px] cursor-col-resize hover:bg-accent/40"
+        style={{ left: `calc(${side}px + (100% - ${2 * side}px) * ${kvKey} - 3px)` }}
+        onPointerDown={startColumnDrag}
+        onDoubleClick={() => useApp.getState().setLayout({ kvKey: KV_KEY_DEFAULT })}
+      />
       <div role="row" className="grid bg-panel text-xs font-medium text-muted" style={{ gridTemplateColumns: columns }}>
         {!fixedKeys && <div />}
         <div role="columnheader" className={`${fixedKeys ? "" : "border-l border-line"} px-2 py-1.5`}>

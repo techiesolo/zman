@@ -4,17 +4,8 @@ import { isTabDirty, tabTitle, useApp, type Tab } from "../store/app";
 import { MethodBadge } from "./ui/bits";
 import { WithContextMenu, type MenuEntry } from "./ui/Menu";
 
-/** Closes the given tabs, keeping (and reporting) the ones with unsaved changes. */
 function closeMany(ids: string[]) {
-  const app = useApp.getState();
-  let kept = 0;
-  for (const id of ids) {
-    const tab = useApp.getState().tabs.find((t) => t.id === id);
-    if (!tab) continue;
-    if (isTabDirty(useApp.getState(), tab)) kept++;
-    else app.closeTab(id);
-  }
-  if (kept > 0) app.toast(`${kept} tab${kept === 1 ? "" : "s"} with unsaved changes kept open.`);
+  for (const id of ids) useApp.getState().requestCloseTab(id);
 }
 
 export function TabBar() {

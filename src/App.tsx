@@ -1,5 +1,6 @@
 import { Download, Plus, Settings as SettingsIcon, SlidersHorizontal } from "lucide-react";
 import { useEffect } from "react";
+import { backend } from "./backend";
 import { Dialogs } from "./components/dialogs/Dialogs";
 import { RequestEditor } from "./components/RequestEditor";
 import { ResponseViewer } from "./components/ResponseViewer";
@@ -8,6 +9,7 @@ import { TabBar } from "./components/TabBar";
 import { Toasts } from "./components/ui/bits";
 import { Split } from "./components/ui/Split";
 import { useScopeVars, VarsContext } from "./components/vars";
+import { zoomForKey } from "./lib/zoom";
 import { useApp } from "./store/app";
 
 /** Applies the light or dark palette, following the system while the setting says so. */
@@ -26,11 +28,29 @@ function useTheme() {
   }, [theme]);
 }
 
+function useZoom() {
+  const ready = useApp((s) => s.ready);
+  const zoom = useApp((s) => s.settings.zoom);
+  useEffect(() => {
+    if (!ready) return;
+    backend.setZoom(zoom).catch((error: unknown) => {
+      useApp.getState().toast(`Zoom failed: ${error instanceof Error ? error.message : String(error)}`, "error");
+    });
+  }, [ready, zoom]);
+}
+
 function useShortcuts() {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
       const app = useApp.getState();
+      const zoom = zoomForKey(event.key, event.code, app.settings.zoom);
+      if (zoom !== null) {
+        app.updateSettings({ zoom });
+        event.preventDefault();
+        return;
+      }
+      if (event.shiftKey) return;
       if (app.dialog) return;
       const tabId = app.activeTabId;
       switch (event.key.toLowerCase()) {
@@ -139,6 +159,7 @@ export function App() {
   const ready = useApp((s) => s.ready);
   const sidebar = useApp((s) => s.layout.sidebar);
   useTheme();
+  useZoom();
   useShortcuts();
 
   if (!ready) return null;

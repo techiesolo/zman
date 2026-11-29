@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { backend } from "../../backend";
+import { stepZoom, ZOOM_MAX, ZOOM_MIN } from "../../lib/zoom";
 import type { ProxySetting, Settings } from "../../model/types";
 import { useApp } from "../../store/app";
 import { copyText } from "../ui/bits";
@@ -74,6 +75,33 @@ export function SettingsDialog() {
             <option value="light">Light</option>
             <option value="dark">Dark</option>
           </select>
+        </Row>
+
+        <Row title="Zoom" hint="Ctrl/Cmd with + and − also zooms. Ctrl/Cmd+0 resets.">
+          <button
+            type="button"
+            className="btn btn-sm"
+            aria-label="Zoom out"
+            disabled={settings.zoom <= ZOOM_MIN}
+            onClick={() => set({ zoom: stepZoom(settings.zoom, -1) })}
+          >
+            −
+          </button>
+          <span className="w-14 text-center tabular-nums" aria-live="polite">
+            {Math.round(settings.zoom * 100)}%
+          </span>
+          <button
+            type="button"
+            className="btn btn-sm"
+            aria-label="Zoom in"
+            disabled={settings.zoom >= ZOOM_MAX}
+            onClick={() => set({ zoom: stepZoom(settings.zoom, 1) })}
+          >
+            +
+          </button>
+          <button type="button" className="btn btn-sm ml-2" disabled={settings.zoom === 1} onClick={() => set({ zoom: 1 })}>
+            Reset
+          </button>
         </Row>
 
         <Row title="Request timeout" hint="Seconds to wait for a response. Leave empty to wait without a limit.">

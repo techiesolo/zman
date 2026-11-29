@@ -152,6 +152,9 @@ export const mockBackend: Backend = {
     return defaultName;
   },
   appInfo: async () => ({ version: "dev", dataDir: "localStorage (browser preview)" }),
+  setZoom: async (factor) => {
+    document.documentElement.style.setProperty("zoom", String(factor));
+  },
   onClose: (flush) => {
     window.addEventListener("pagehide", () => void flush());
   },

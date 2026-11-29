@@ -6,7 +6,7 @@ import { Modal } from "../ui/Modal";
 
 const NEW = "__new__";
 
-export function SaveAsDialog({ tabId, closeAfter }: { tabId: string; closeAfter: boolean }) {
+export function SaveAsDialog({ tabId }: { tabId: string }) {
   const app = useApp.getState();
   const collections = useApp((s) => s.collections);
   const tab = useApp((s) => s.tabs.find((t) => t.id === tabId));
@@ -28,8 +28,7 @@ export function SaveAsDialog({ tabId, closeAfter }: { tabId: string; closeAfter:
     app.toggleExpanded(target, true);
     if (folder) app.toggleExpanded(folder, true);
     app.closeDialog();
-    if (closeAfter) app.closeTab(tabId);
-    else app.toast(`Saved “${name.trim()}”.`, "success");
+    app.toast(`Saved “${name.trim()}”.`, "success");
   };
 
   return (
@@ -100,54 +99,6 @@ export function SaveAsDialog({ tabId, closeAfter }: { tabId: string; closeAfter:
           )
         )}
       </form>
-    </Modal>
-  );
-}
-
-export function CloseTabDialog({ tabId }: { tabId: string }) {
-  const app = useApp.getState();
-  const tab = useApp((s) => s.tabs.find((t) => t.id === tabId));
-  const title = useApp((s) => (tab ? tabTitle(s, tab) : ""));
-  if (!tab) return null;
-
-  const save = () => {
-    if (tab.source) {
-      app.closeDialog();
-      if (app.saveTab(tabId)) app.closeTab(tabId);
-    } else {
-      app.openDialog({ type: "saveAs", tabId, closeAfter: true });
-    }
-  };
-
-  return (
-    <Modal
-      title="Unsaved changes"
-      onClose={app.closeDialog}
-      width={420}
-      footer={
-        <>
-          <button
-            type="button"
-            className="btn mr-auto"
-            onClick={() => {
-              app.closeDialog();
-              app.closeTab(tabId);
-            }}
-          >
-            Don’t save
-          </button>
-          <button type="button" className="btn" onClick={app.closeDialog}>
-            Cancel
-          </button>
-          <button type="button" className="btn btn-primary" autoFocus onClick={save}>
-            {tab.source ? "Save and close" : "Save as…"}
-          </button>
-        </>
-      }
-    >
-      <p className="m-0 leading-relaxed">
-        <b>{title}</b> has changes that are not saved{tab.source ? "" : " to any collection"}. Closing the tab discards them.
-      </p>
     </Modal>
   );
 }

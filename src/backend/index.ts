@@ -31,6 +31,7 @@ export interface Backend {
   saveTextFile(defaultName: string, contents: string): Promise<string | null>;
   saveResponseBody(defaultName: string, body: ResponseBody): Promise<string | null>;
   appInfo(): Promise<{ version: string; dataDir: string }>;
+  setZoom(factor: number): Promise<void>;
   /** Runs `flush` before the window closes. */
   onClose(flush: () => Promise<void>): void;
 }
