@@ -6,6 +6,10 @@ import type { Body, BodyMode, RawLanguage } from "../model/types";
 import { useApp } from "../store/app";
 import { CodeEditor } from "./ui/CodeEditor";
 import { KVTable } from "./ui/KVTable";
+import { Button } from "@/components/ui/button";
+import { Tip } from "@/components/ui/tip";
+import { OptionSelect } from "@/components/ui/OptionSelect";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 const MODES: { id: BodyMode; label: string }[] = [
   { id: "none", label: "none" },
@@ -42,48 +46,44 @@ export function BodyEditor({ body, onChange }: BodyEditorProps) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex flex-none flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2">
-        <div role="radiogroup" aria-label="Body type" className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
+        <RadioGroup
+          aria-label="Body type"
+          className="flex w-auto flex-wrap items-center gap-x-3.5 gap-y-1"
+          value={body.mode}
+          onValueChange={(mode) => onChange((b) => void (b.mode = mode as BodyMode))}
+        >
           {MODES.map((mode) => (
             <label key={mode.id} className="flex items-center gap-1.5 text-xs">
-              <input
-                type="radio"
-                name="body-mode"
-                className="accent-[var(--accent)]"
-                checked={body.mode === mode.id}
-                onChange={() => onChange((b) => void (b.mode = mode.id))}
-              />
+              <RadioGroupItem value={mode.id} className="size-3.5" />
               {mode.label}
             </label>
           ))}
-        </div>
+        </RadioGroup>
         {body.mode === "raw" && (
           <>
-            <select
-              className="input h-6.5 w-28 text-xs"
-              aria-label="Body language"
+            <OptionSelect
+              ariaLabel="Body language"
+              size="sm"
+              className="w-28"
               value={body.rawLanguage}
-              onChange={(e) => onChange((b) => void (b.rawLanguage = e.target.value as RawLanguage))}
-            >
-              {LANGUAGES.map((language) => (
-                <option key={language.id} value={language.id}>
-                  {language.label}
-                </option>
-              ))}
-            </select>
+              onChange={(language) => onChange((b) => void (b.rawLanguage = language))}
+              options={LANGUAGES.map((language) => ({ value: language.id, label: language.label }))}
+            />
             {body.rawLanguage === "json" && (
-              <button
+              <Button
                 type="button"
-                className="btn btn-sm btn-ghost"
+                variant="ghost"
+                size="sm"
                 onClick={() => beautify(body.raw, (pretty) => onChange((b) => void (b.raw = pretty)))}
               >
                 <Wand2 size={13} /> Beautify
-              </button>
+              </Button>
             )}
           </>
         )}
       </div>
 
-      {body.mode === "none" && <p className="m-0 px-3 py-2 text-xs text-muted">This request has no body.</p>}
+      {body.mode === "none" && <p className="m-0 px-3 py-2 text-xs text-muted-foreground">This request has no body.</p>}
 
       {body.mode === "formdata" && (
         <div className="min-h-0 flex-1 overflow-auto px-3 pb-3">
@@ -109,7 +109,7 @@ export function BodyEditor({ body, onChange }: BodyEditorProps) {
       )}
 
       {body.mode === "raw" && (
-        <div className="min-h-0 flex-1 border-t border-line">
+        <div className="min-h-0 flex-1 border-t border-border">
           <CodeEditor
             ariaLabel="Request body"
             language={body.rawLanguage}
@@ -122,35 +122,35 @@ export function BodyEditor({ body, onChange }: BodyEditorProps) {
 
       {body.mode === "binary" && (
         <div className="flex items-center gap-2 px-3 py-2">
-          <button
+          <Button
             type="button"
-            className="btn"
+            variant="outline"
             onClick={async () => {
               const path = await backend.pickFilePath();
               if (path) onChange((b) => void (b.binaryPath = path));
             }}
           >
             <FileIcon size={14} /> {body.binaryPath ? "Change file" : "Choose file"}
-          </button>
+          </Button>
           {body.binaryPath ? (
             <>
               <span className="selectable min-w-0 truncate font-mono text-xs" title={body.binaryPath}>
                 {body.binaryPath}
               </span>
-              <button type="button" className="icon-btn" aria-label="Clear file" onClick={() => onChange((b) => void (b.binaryPath = ""))}>
+              <Button type="button" variant="ghost" size="icon" aria-label="Clear file" onClick={() => onChange((b) => void (b.binaryPath = ""))}>
                 <X size={14} />
-              </button>
+              </Button>
             </>
           ) : (
-            <span className="text-xs text-muted">The file is read from disk when the request is sent.</span>
+            <span className="text-xs text-muted-foreground">The file is read from disk when the request is sent.</span>
           )}
         </div>
       )}
 
       {body.mode === "graphql" && (
-        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,3fr)_minmax(0,2fr)] border-t border-line">
+        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,3fr)_minmax(0,2fr)] border-t border-border">
           <div className="flex min-h-0 flex-col">
-            <div className="flex-none px-3 py-1 text-[11px] font-semibold tracking-wider text-muted uppercase">Query</div>
+            <div className="flex-none px-3 py-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">Query</div>
             <div className="min-h-0 flex-1">
               <CodeEditor
                 ariaLabel="GraphQL query"
@@ -161,18 +161,20 @@ export function BodyEditor({ body, onChange }: BodyEditorProps) {
               />
             </div>
           </div>
-          <div className="flex min-h-0 flex-col border-l border-line">
-            <div className="flex flex-none items-center px-3 py-1 text-[11px] font-semibold tracking-wider text-muted uppercase">
+          <div className="flex min-h-0 flex-col border-l border-border">
+            <div className="flex flex-none items-center px-3 py-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
               <span className="flex-1">Variables (JSON)</span>
-              <button
-                type="button"
-                className="icon-btn h-5 w-5"
-                title="Beautify"
-                aria-label="Beautify variables"
-                onClick={() => beautify(body.graphqlVariables, (pretty) => onChange((b) => void (b.graphqlVariables = pretty)))}
-              >
-                <Wand2 size={12} />
-              </button>
+              <Tip label="Beautify">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label="Beautify variables"
+                  onClick={() => beautify(body.graphqlVariables, (pretty) => onChange((b) => void (b.graphqlVariables = pretty)))}
+                >
+                  <Wand2 size={12} />
+                </Button>
+              </Tip>
             </div>
             <div className="min-h-0 flex-1">
               <CodeEditor

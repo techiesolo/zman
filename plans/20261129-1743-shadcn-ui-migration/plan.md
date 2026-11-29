@@ -36,12 +36,12 @@ Out:
 
 | # | Phase | Status | File |
 |---|---|---|---|
-| 01 | Foundation: alias, init, tokens, dark class | pending | [phase-01-foundation.md](phase-01-foundation.md) |
-| 02 | Buttons and tooltips | pending | [phase-02-buttons-tooltips.md](phase-02-buttons-tooltips.md) |
-| 03 | Form controls | pending | [phase-03-form-controls.md](phase-03-form-controls.md) |
-| 04 | Dialogs, menus, toasts | pending | [phase-04-overlays.md](phase-04-overlays.md) |
-| 05 | Tabs, sidebar, tab bar, tables | pending | [phase-05-navigation.md](phase-05-navigation.md) |
-| 06 | Editors, key/value table, cleanup | pending | [phase-06-editors-cleanup.md](phase-06-editors-cleanup.md) |
+| 01 | Foundation: alias, init, tokens, dark class | done | [phase-01-foundation.md](phase-01-foundation.md) |
+| 02 | Buttons and tooltips | done | [phase-02-buttons-tooltips.md](phase-02-buttons-tooltips.md) |
+| 03 | Form controls | done | [phase-03-form-controls.md](phase-03-form-controls.md) |
+| 04 | Dialogs, menus, toasts | done | [phase-04-overlays.md](phase-04-overlays.md) |
+| 05 | Tabs, sidebar, tab bar, tables | done | [phase-05-navigation.md](phase-05-navigation.md) |
+| 06 | Editors, key/value table, cleanup | done | [phase-06-editors-cleanup.md](phase-06-editors-cleanup.md) |
 
 Status: pending | done | blocked
 

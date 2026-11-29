@@ -55,10 +55,10 @@ export function Split({ direction, fixed, size, unit, min, max, onResize, childr
         role="separator"
         aria-orientation={row ? "vertical" : "horizontal"}
         onPointerDown={startDrag}
-        className={`group relative z-10 flex-none bg-line ${row ? "w-px cursor-col-resize" : "h-px cursor-row-resize"}`}
+        className={`group relative z-10 flex-none bg-border ${row ? "w-px cursor-col-resize" : "h-px cursor-row-resize"}`}
       >
         <div
-          className={`absolute group-hover:bg-accent/40 ${row ? "inset-y-0 -left-[3px] w-[7px]" : "inset-x-0 -top-[3px] h-[7px]"}`}
+          className={`absolute group-hover:bg-primary/40 ${row ? "inset-y-0 -left-[3px] w-[7px]" : "inset-x-0 -top-[3px] h-[7px]"}`}
         />
       </div>
       <div className="flex min-h-0 min-w-0 flex-col overflow-hidden" style={fixed === "second" ? fixedStyle : restStyle}>

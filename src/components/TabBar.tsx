@@ -3,6 +3,8 @@ import { useEffect, useRef } from "react";
 import { isTabDirty, tabTitle, useApp, type Tab } from "../store/app";
 import { MethodBadge } from "./ui/bits";
 import { WithContextMenu, type MenuEntry } from "./ui/Menu";
+import { Button } from "@/components/ui/button";
+import { Tip } from "@/components/ui/tip";
 
 function closeMany(ids: string[]) {
   for (const id of ids) useApp.getState().requestCloseTab(id);
@@ -13,15 +15,17 @@ export function TabBar() {
   const activeTabId = useApp((s) => s.activeTabId);
   const newTab = useApp((s) => s.newTab);
   return (
-    <div className="flex h-9 flex-none items-stretch border-b border-line bg-panel">
+    <div className="flex h-9 flex-none items-stretch border-b border-border bg-muted">
       <div role="tablist" aria-label="Open requests" className="flex min-w-0 items-stretch overflow-x-auto [scrollbar-width:none]">
         {tabs.map((tab) => (
           <TabButton key={tab.id} tab={tab} active={tab.id === activeTabId} />
         ))}
       </div>
-      <button type="button" className="icon-btn m-1.5 flex-none" title="New tab (Ctrl+T)" aria-label="New tab" onClick={() => newTab()}>
-        <Plus size={16} />
-      </button>
+      <Tip label="New tab (Ctrl+T)">
+        <Button type="button" variant="ghost" size="icon" className="m-1.5 flex-none" aria-label="New tab" onClick={() => newTab()}>
+          <Plus size={16} />
+        </Button>
+      </Tip>
     </div>
   );
 }
@@ -52,8 +56,8 @@ function TabButton({ tab, active }: { tab: Tab; active: boolean }) {
         tabIndex={0}
         aria-selected={active}
         title={title}
-        className={`group flex max-w-52 min-w-28 flex-none items-center gap-1.5 border-r border-line pr-1 pl-2.5 ${
-          active ? "bg-surface shadow-[inset_0_2px_0_var(--accent)]" : "text-muted hover:bg-hover"
+        className={`group flex max-w-52 min-w-28 flex-none items-center gap-1.5 border-r border-border pr-1 pl-2.5 ${
+          active ? "bg-background shadow-[inset_0_2px_0_var(--primary)]" : "text-muted-foreground hover:bg-accent"
         }`}
         onClick={() => app.setActiveTab(tab.id)}
         onKeyDown={(e) => {
@@ -71,9 +75,11 @@ function TabButton({ tab, active }: { tab: Tab; active: boolean }) {
       >
         <MethodBadge method={tab.draft.method} />
         <span className={`min-w-0 flex-1 truncate ${sending ? "italic" : ""}`}>{title}</span>
-        <button
+        <Button
           type="button"
-          className="icon-btn relative h-5 w-5"
+          variant="ghost"
+          size="icon-xs"
+          className="relative"
           aria-label={`Close ${title}`}
           onClick={(e) => {
             e.stopPropagation();
@@ -82,7 +88,7 @@ function TabButton({ tab, active }: { tab: Tab; active: boolean }) {
         >
           {dirty && <span className="absolute h-2 w-2 rounded-full bg-warn group-hover:hidden" title="Unsaved changes" />}
           <X size={13} className={dirty ? "hidden group-hover:block" : "opacity-0 group-hover:opacity-100"} />
-        </button>
+        </Button>
       </div>
     </WithContextMenu>
   );

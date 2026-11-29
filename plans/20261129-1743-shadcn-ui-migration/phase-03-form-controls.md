@@ -8,8 +8,8 @@
 ## Overview
 - Date: 2026-11-29
 - Priority: high
-- Implementation status: pending
-- Review status: not-reviewed
+- Implementation status: done
+- Review status: reviewed; post-review fixes unreviewed
 - Description: Replace `.input` fields, textareas, native selects, the checkbox, radio groups,
   custom switches and `.label` with shadcn components.
 
@@ -96,18 +96,18 @@
     string value → use a sentinel and map it to `null`).
 
 ## Todo list
-- [ ] Components added and sized; `inputVariants`
-- [ ] `VarInput` on shared variants
-- [ ] KV table controls
-- [ ] Dialog forms
-- [ ] Request / body / auth / response controls
-- [ ] Sidebar and top-bar controls
-- [ ] Focus rule scoped
+- [x] Components added and sized; `inputVariants`
+- [x] `VarInput` on shared variants
+- [x] KV table controls
+- [x] Dialog forms
+- [x] Request / body / auth / response controls
+- [x] Sidebar and top-bar controls
+- [x] Focus rule scoped
 
 ## Success criteria
-- [ ] `npm run typecheck` exits 0
-- [ ] `npm test` exits 0, 0 failing
-- [ ] `npm run build` exits 0
+- [x] `npm run typecheck` exits 0
+- [x] `npm test` exits 0, 0 failing
+- [x] `npm run build` exits 0
 - [ ] `grep -rnE "<select|type=\"(checkbox|radio)\"|role=\"switch\"" src --include=*.tsx | grep -v "components/ui/"` prints nothing
 - [ ] `grep -rnE "className=\"[^\"]*\b(input|cell-input|label)\b" src --include=*.tsx` prints nothing
 - [ ] `npm run dev`: type `{{base}}/users` in the URL → variable is coloured and the caret sits

@@ -11,6 +11,11 @@ import { Split } from "./components/ui/Split";
 import { useScopeVars, VarsContext } from "./components/vars";
 import { zoomForKey } from "./lib/zoom";
 import { useApp } from "./store/app";
+import { Button } from "@/components/ui/button";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { OptionSelect } from "@/components/ui/OptionSelect";
+import { Tip } from "@/components/ui/tip";
+import { TooltipProvider } from "@/components/ui/tooltip";
 
 /** Applies the light or dark palette, following the system while the setting says so. */
 function useTheme() {
@@ -19,7 +24,7 @@ function useTheme() {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const apply = () => {
       const dark = theme === "dark" || (theme === "system" && media.matches);
-      document.documentElement.dataset.theme = dark ? "dark" : "light";
+      document.documentElement.classList.toggle("dark", dark);
     };
     apply();
     if (theme !== "system") return;
@@ -83,42 +88,41 @@ function TopBar() {
   const active = environments.find((e) => e.id === activeEnvId);
 
   return (
-    <header className="flex h-11 flex-none items-center gap-2 border-b border-line bg-panel px-3">
+    <header className="flex h-10 flex-none items-center gap-2 border-b border-sidebar-border bg-sidebar px-3 text-sidebar-foreground">
       <span className="mr-2 text-sm font-semibold tracking-tight">zman</span>
-      <button type="button" className="btn btn-sm" onClick={() => app.newTab()}>
+      <Button type="button" variant="ghost" size="sm" onClick={() => app.newTab()}>
         <Plus size={14} /> New
-      </button>
-      <button type="button" className="btn btn-sm" onClick={() => app.openDialog({ type: "import" })}>
+      </Button>
+      <Button type="button" variant="ghost" size="sm" onClick={() => app.openDialog({ type: "import" })}>
         <Download size={14} /> Import
-      </button>
+      </Button>
       <div className="flex-1" />
-      <select
-        className="input h-7 w-52 py-0 text-xs"
-        aria-label="Active environment"
+      <OptionSelect
+        ariaLabel="Active environment"
+        size="sm"
+        className="w-52 bg-background"
         value={active?.id ?? ""}
-        onChange={(e) => app.setActiveEnv(e.target.value || null)}
-      >
-        <option value="">No environment</option>
-        {environments.map((environment) => (
-          <option key={environment.id} value={environment.id}>
-            {environment.name}
-          </option>
-        ))}
-      </select>
-      <button
-        type="button"
-        className="icon-btn"
-        title={active ? `Edit the variables of ${active.name}` : "Edit global variables"}
-        aria-label={active ? "Edit environment variables" : "Edit global variables"}
-        onClick={() =>
-          app.openDialog({ type: "variables", target: active ? { kind: "environment", id: active.id } : { kind: "globals" } })
-        }
-      >
-        <SlidersHorizontal size={16} />
-      </button>
-      <button type="button" className="icon-btn" title="Settings" aria-label="Settings" onClick={() => app.openDialog({ type: "settings" })}>
-        <SettingsIcon size={16} />
-      </button>
+        onChange={(id) => app.setActiveEnv(id || null)}
+        options={[{ value: "", label: "No environment" }, ...environments.map((e) => ({ value: e.id, label: e.name }))]}
+      />
+      <Tip label={active ? `Edit the variables of ${active.name}` : "Edit global variables"}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={active ? "Edit environment variables" : "Edit global variables"}
+          onClick={() =>
+            app.openDialog({ type: "variables", target: active ? { kind: "environment", id: active.id } : { kind: "globals" } })
+          }
+        >
+          <SlidersHorizontal size={16} />
+        </Button>
+      </Tip>
+      <Tip label="Settings">
+        <Button type="button" variant="ghost" size="icon" aria-label="Settings" onClick={() => app.openDialog({ type: "settings" })}>
+          <SettingsIcon size={16} />
+        </Button>
+      </Tip>
     </header>
   );
 }
@@ -131,17 +135,20 @@ function Workspace() {
 
   if (!tab) {
     return (
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 text-center">
-        <div className="text-muted">No request is open.</div>
-        <div className="flex gap-2">
-          <button type="button" className="btn btn-primary" onClick={() => app.newTab()}>
+      <Empty className="min-h-0 flex-1">
+        <EmptyHeader>
+          <EmptyTitle>No request is open</EmptyTitle>
+          <EmptyDescription>Start a new request or bring in a Postman collection.</EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent className="flex-row justify-center">
+          <Button type="button" onClick={() => app.newTab()}>
             <Plus size={14} /> New request
-          </button>
-          <button type="button" className="btn" onClick={() => app.openDialog({ type: "import" })}>
+          </Button>
+          <Button type="button" variant="outline" onClick={() => app.openDialog({ type: "import" })}>
             <Download size={14} /> Import from Postman
-          </button>
-        </div>
-      </div>
+          </Button>
+        </EmptyContent>
+      </Empty>
     );
   }
 
@@ -165,21 +172,23 @@ export function App() {
   if (!ready) return null;
 
   return (
-    <div className="flex h-full flex-col bg-surface text-fg">
-      <TopBar />
-      <div className="flex min-h-0 flex-1">
-        <Split direction="row" fixed="first" unit="px" size={sidebar} min={200} max={600} onResize={(size) => useApp.getState().setLayout({ sidebar: size })}>
-          <Sidebar />
-          <div className="flex h-full min-w-0 flex-col">
-            <TabBar />
-            <div className="flex min-h-0 flex-1 flex-col">
-              <Workspace />
+    <TooltipProvider>
+      <div className="flex h-full flex-col bg-background text-foreground">
+        <TopBar />
+        <div className="flex min-h-0 flex-1">
+          <Split direction="row" fixed="first" unit="px" size={sidebar} min={200} max={600} onResize={(size) => useApp.getState().setLayout({ sidebar: size })}>
+            <Sidebar />
+            <div className="flex h-full min-w-0 flex-col">
+              <TabBar />
+              <div className="flex min-h-0 flex-1 flex-col">
+                <Workspace />
+              </div>
             </div>
-          </div>
-        </Split>
+          </Split>
+        </div>
+        <Dialogs />
+        <Toasts />
       </div>
-      <Dialogs />
-      <Toasts />
-    </div>
+    </TooltipProvider>
   );
 }

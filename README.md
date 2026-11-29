@@ -141,3 +141,11 @@ Rust does only what a webview cannot: sending HTTP without CORS limits and readi
 files. The interface resolves variables and authorization itself and hands the Rust side a fully
 built request. The webview's content security policy allows no remote origins, so the interface
 cannot contact any server on its own.
+
+### Interface components
+
+Controls come from [shadcn/ui](https://ui.shadcn.com) on Radix and Tailwind CSS. They are plain
+files in `src/components/ui/` (lower-case names), added with `npx shadcn add <component>` and
+edited in place: sizes are tighter than the shadcn defaults. Colors, radius and type scale are
+CSS variables in `src/index.css`, with a `.dark` block for the dark theme. Fonts are the system
+ones; nothing is loaded from the network.

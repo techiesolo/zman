@@ -8,8 +8,8 @@
 ## Overview
 - Date: 2026-11-29
 - Priority: medium
-- Implementation status: pending
-- Review status: not-reviewed
+- Implementation status: done
+- Review status: reviewed; post-review fixes unreviewed
 - Description: Rebuild `Modal` and `Menu` on shadcn `Dialog`, `AlertDialog`, `DropdownMenu`,
   `ContextMenu`, and restyle the toast stack on the new tokens.
 
@@ -84,16 +84,16 @@
    icon colours from `ok` / `destructive` / `muted-foreground`; drop `shadow-[var(--shadow)]`.
 
 ## Todo list
-- [ ] Components added and sized
-- [ ] `Modal` on shadcn `Dialog`
-- [ ] `Menu` on shadcn menus
-- [ ] `ConfirmDialog` on `AlertDialog`
-- [ ] Toast restyle
+- [x] Components added and sized
+- [x] `Modal` on shadcn `Dialog`
+- [x] `Menu` on shadcn menus
+- [x] `ConfirmDialog` on `AlertDialog`
+- [x] Toast restyle
 
 ## Success criteria
-- [ ] `npm run typecheck` exits 0
-- [ ] `npm test` exits 0, 0 failing
-- [ ] `npm run build` exits 0
+- [x] `npm run typecheck` exits 0
+- [x] `npm test` exits 0, 0 failing
+- [x] `npm run build` exits 0
 - [ ] `grep -rn "@radix-ui/react-" src --include=*.tsx | grep -v "components/ui/[a-z-]*\.tsx"` prints nothing
 - [ ] `grep -rnE "className=\"[^\"]*\bmenu(-item|-separator)?\b" src --include=*.tsx` prints nothing
 - [ ] `git diff --stat -- src/components/dialogs` shows only `SaveDialogs.tsx` (wrapper APIs held)

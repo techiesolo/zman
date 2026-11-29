@@ -10,6 +10,9 @@ import { TabStrip, type TabOption } from "../ui/bits";
 import { KVTable } from "../ui/KVTable";
 import { Modal } from "../ui/Modal";
 import { useScopeVars, VarsContext } from "../vars";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
 type Section = "general" | "auth" | "variables";
 
@@ -49,9 +52,9 @@ export function CollectionDialog({ collectionId, folderId }: { collectionId: str
       width={720}
       tall
       footer={
-        <button type="button" className="btn btn-primary" onClick={app.closeDialog}>
+        <Button type="button" onClick={app.closeDialog}>
           Done
-        </button>
+        </Button>
       }
     >
       <VarsContext.Provider value={vars}>
@@ -61,7 +64,7 @@ export function CollectionDialog({ collectionId, folderId }: { collectionId: str
 
         {section === "auth" && (
           <div className="flex flex-col gap-3">
-            <p className="m-0 text-xs leading-relaxed text-muted">
+            <p className="m-0 text-xs leading-relaxed text-muted-foreground">
               Requests {folder ? "in this folder" : "in this collection"} whose authorization is “Inherit from parent” use
               these settings.
             </p>
@@ -76,7 +79,7 @@ export function CollectionDialog({ collectionId, folderId }: { collectionId: str
 
         {section === "variables" && !folder && (
           <div className="flex flex-col gap-3">
-            <p className="m-0 text-xs leading-relaxed text-muted">
+            <p className="m-0 text-xs leading-relaxed text-muted-foreground">
               Collection variables are available to every request in this collection. The active environment overrides
               a collection variable with the same name.
             </p>
@@ -96,13 +99,13 @@ export function CollectionDialog({ collectionId, folderId }: { collectionId: str
         {section === "general" && (
           <div className="flex flex-col gap-3">
             <label>
-              <span className="label">Name</span>
-              <input className="input" value={target.name} onChange={(e) => patch((t) => void (t.name = e.target.value))} />
+              <span className="mb-1 block text-xs font-medium text-muted-foreground">Name</span>
+              <Input value={target.name} onChange={(e) => patch((t) => void (t.name = e.target.value))} />
             </label>
             <label>
-              <span className="label">Description</span>
-              <textarea
-                className="input min-h-32"
+              <span className="mb-1 block text-xs font-medium text-muted-foreground">Description</span>
+              <Textarea
+                className="min-h-32"
                 value={target.description ?? ""}
                 onChange={(e) => patch((t) => void (t.description = e.target.value || undefined))}
               />

@@ -8,8 +8,8 @@
 ## Overview
 - Date: 2026-11-29
 - Priority: medium
-- Implementation status: pending
-- Review status: not-reviewed
+- Implementation status: done
+- Review status: reviewed; post-review fixes unreviewed
 - Description: Bring the navigation chrome onto shadcn components and the new tokens: section
   tabs, sidebar view switcher and tree, request tab bar, top bar, response tables, badges,
   empty states.
@@ -104,18 +104,18 @@ Token map applied in this phase (legacy utility → shadcn utility):
     phase 06) with the token map until the R9 grep is clean.
 
 ## Todo list
-- [ ] Components added and sized
-- [ ] `TabStrip` and badges
-- [ ] Sidebar switcher, headers, rows
-- [ ] Tab bar and top bar
-- [ ] Request header area and response viewer
-- [ ] `Split` divider
-- [ ] Legacy utility sweep
+- [x] Components added and sized
+- [x] `TabStrip` and badges
+- [x] Sidebar switcher, headers, rows
+- [x] Tab bar and top bar
+- [x] Request header area and response viewer
+- [x] `Split` divider
+- [x] Legacy utility sweep
 
 ## Success criteria
-- [ ] `npm run typecheck` exits 0
-- [ ] `npm test` exits 0, 0 failing
-- [ ] `npm run build` exits 0
+- [x] `npm run typecheck` exits 0
+- [x] `npm test` exits 0, 0 failing
+- [x] `npm run build` exits 0
 - [ ] `grep -rnE "\b(bg|text|border|ring|shadow|outline|divide)-(surface|panel|hover|active|line|fg|fg-muted|faint|brand(-soft|-hover|-fg)?)\b" src --include=*.tsx | grep -v "components/ui/KVTable.tsx\|components/ui/VarInput.tsx\|components/ui/CodeEditor.tsx"` prints nothing
 - [ ] `grep -rn "<table" src --include=*.tsx | grep -v "components/ui/"` prints nothing
 - [ ] `npm run dev`: Params / Authorization / Headers / Body switch by click and by arrow keys;

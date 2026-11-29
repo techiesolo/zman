@@ -15,16 +15,21 @@ import type { HttpError, HttpResponseData } from "../model/types";
 import { IDLE, useApp } from "../store/app";
 import { copyText, TabStrip, type TabOption } from "./ui/bits";
 import { CodeEditor, type CodeLanguage } from "./ui/CodeEditor";
+import { Button } from "@/components/ui/button";
+import { Tip } from "@/components/ui/tip";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Kbd, KbdGroup } from "@/components/ui/kbd";
 
 type Section = "body" | "headers" | "cookies";
 type BodyView = "pretty" | "raw" | "preview";
 
 const STATUS_COLOR: Record<ReturnType<typeof statusClass>, string> = {
   ok: "text-ok",
-  info: "text-muted",
+  info: "text-muted-foreground",
   redirect: "text-warn",
-  client: "text-danger",
-  server: "text-danger",
+  client: "text-destructive",
+  server: "text-destructive",
 };
 
 const ERROR_TITLE: Record<HttpError["kind"], string> = {
@@ -83,7 +88,7 @@ function Elapsed() {
 }
 
 function Centered({ children }: { children: ReactNode }) {
-  return <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-muted">{children}</div>;
+  return <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-muted-foreground">{children}</div>;
 }
 
 export function ResponseViewer({ tabId }: { tabId: string }) {
@@ -92,9 +97,9 @@ export function ResponseViewer({ tabId }: { tabId: string }) {
   const { response, error, sending, warnings } = runtime;
 
   return (
-    <div className="flex h-full min-h-0 flex-col border-t border-line">
+    <div className="flex h-full min-h-0 flex-col border-t border-border">
       {warnings.length > 0 && (
-        <div className="flex flex-none items-start gap-2 border-b border-line bg-warn-soft px-3 py-1.5 text-xs">
+        <div className="flex flex-none items-start gap-2 border-b border-border bg-warn-soft px-3 py-1.5 text-xs">
           <AlertTriangle size={14} className="mt-px flex-none text-warn" />
           <div className="selectable min-w-0 flex-1">
             {warnings.map((warning, index) => (
@@ -106,33 +111,33 @@ export function ResponseViewer({ tabId }: { tabId: string }) {
       <div className="min-h-0 flex-1">
         {sending ? (
           <Centered>
-            <Loader2 size={22} className="spin text-accent" />
+            <Loader2 size={22} className="spin text-primary" />
             <div>
               Sending request… <Elapsed />
             </div>
-            <button type="button" className="btn btn-sm mt-1" onClick={() => app.cancel(tabId)}>
+            <Button type="button" variant="outline" size="sm" className="mt-1" onClick={() => app.cancel(tabId)}>
               Cancel
-            </button>
+            </Button>
           </Centered>
         ) : error ? (
           <Centered>
-            {error.kind === "cancelled" ? <XCircle size={26} className="text-faint" /> : <XCircle size={26} className="text-danger" />}
-            <div className="text-sm font-semibold text-fg">{ERROR_TITLE[error.kind]}</div>
+            {error.kind === "cancelled" ? <XCircle size={26} className="text-muted-foreground/70" /> : <XCircle size={26} className="text-destructive" />}
+            <div className="text-sm font-semibold text-foreground">{ERROR_TITLE[error.kind]}</div>
             {errorDetail(error.kind, error.message) && (
               <div className="selectable max-w-xl font-mono text-xs leading-relaxed break-words">{errorDetail(error.kind, error.message)}</div>
             )}
             {error.kind === "tls" && (
-              <button type="button" className="btn btn-sm mt-1" onClick={() => app.openDialog({ type: "settings" })}>
+              <Button type="button" variant="outline" size="sm" className="mt-1" onClick={() => app.openDialog({ type: "settings" })}>
                 Open settings to turn off SSL verification
-              </button>
+              </Button>
             )}
             {error.kind === "timeout" && (
-              <button type="button" className="btn btn-sm mt-1" onClick={() => app.openDialog({ type: "settings" })}>
+              <Button type="button" variant="outline" size="sm" className="mt-1" onClick={() => app.openDialog({ type: "settings" })}>
                 Change the timeout in settings
-              </button>
+              </Button>
             )}
             {!backend.native && error.kind !== "cancelled" && (
-              <div className="max-w-md text-xs text-faint">
+              <div className="max-w-md text-xs text-muted-foreground/70">
                 You are running in a browser, where requests are limited by CORS. The desktop app does not have this limit.
               </div>
             )}
@@ -141,9 +146,15 @@ export function ResponseViewer({ tabId }: { tabId: string }) {
           <ResponseContent response={response} />
         ) : (
           <Centered>
-            <SendHorizontal size={26} className="text-faint" />
+            <SendHorizontal size={26} className="text-muted-foreground/70" />
             <div>Send the request to see the response here.</div>
-            <div className="text-xs text-faint">Ctrl+Enter sends from anywhere in the tab.</div>
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground/70">
+              <KbdGroup>
+                <Kbd>Ctrl</Kbd>
+                <Kbd>Enter</Kbd>
+              </KbdGroup>
+              sends from anywhere in the tab.
+            </div>
           </Centered>
         )}
       </div>
@@ -190,30 +201,34 @@ function ResponseContent({ response }: { response: HttpResponseData }) {
           <span className={`font-semibold ${STATUS_COLOR[statusClass(response.status)]}`} title={response.httpVersion}>
             {response.status} {response.statusText}
           </span>
-          <span className="text-muted" title="Time until the whole response was received">
+          <span className="text-muted-foreground" title="Time until the whole response was received">
             {formatDuration(response.timeMs)}
           </span>
-          <span className="text-muted" title="Size of the response body">
+          <span className="text-muted-foreground" title="Size of the response body">
             {formatBytes(response.sizeBytes)}
           </span>
           <span className="flex items-center">
             {text !== null && (
-              <button
-                type="button"
-                className="icon-btn"
-                title="Copy body"
-                aria-label="Copy body"
-                onClick={async () => {
-                  const ok = await copyText(shown === "pretty" && pretty !== null ? pretty : text);
-                  toast(ok ? "Copied the response body." : "Could not copy to the clipboard.", ok ? "success" : "error");
-                }}
-              >
-                <Copy size={14} />
-              </button>
+              <Tip label="Copy body">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Copy body"
+                  onClick={async () => {
+                    const ok = await copyText(shown === "pretty" && pretty !== null ? pretty : text);
+                    toast(ok ? "Copied the response body." : "Could not copy to the clipboard.", ok ? "success" : "error");
+                  }}
+                >
+                  <Copy size={14} />
+                </Button>
+              </Tip>
             )}
-            <button type="button" className="icon-btn" title="Save to file" aria-label="Save response to file" onClick={() => void save()}>
-              <Download size={14} />
-            </button>
+            <Tip label="Save to file">
+              <Button type="button" variant="ghost" size="icon" aria-label="Save response to file" onClick={() => void save()}>
+                <Download size={14} />
+              </Button>
+            </Tip>
           </span>
         </div>
       </TabStrip>
@@ -222,40 +237,35 @@ function ResponseContent({ response }: { response: HttpResponseData }) {
         <div className="flex min-h-0 flex-1 flex-col">
           {views.length > 0 && (
             <div className="flex flex-none items-center gap-1 px-2 py-1">
-              <div role="radiogroup" aria-label="Body view" className="flex rounded-md bg-panel p-0.5">
-                {views.map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    role="radio"
-                    aria-checked={shown === option}
-                    className={`h-6 rounded border-0 px-2.5 text-xs capitalize ${
-                      shown === option ? "bg-surface font-medium text-fg shadow-sm" : "bg-transparent text-muted hover:text-fg"
-                    }`}
-                    onClick={() => setView(option)}
-                  >
-                    {option}
-                  </button>
-                ))}
-              </div>
-              <span className="ml-1 text-xs text-faint">{contentType?.split(";")[0] ?? "no content type"}</span>
+              <Tabs value={shown} onValueChange={(option) => setView(option as BodyView)}>
+                <TabsList aria-label="Body view" className="group-data-horizontal/tabs:h-7">
+                  {views.map((option) => (
+                    <TabsTrigger key={option} value={option} className="px-2.5 text-xs capitalize">
+                      {option}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
+              <span className="ml-1 text-xs text-muted-foreground/70">{contentType?.split(";")[0] ?? "no content type"}</span>
               <span className="flex-1" />
               {shown !== "preview" && (
-                <button
-                  type="button"
-                  className={`icon-btn ${wrap ? "bg-active text-fg" : ""}`}
-                  title="Wrap long lines"
-                  aria-label="Wrap long lines"
-                  aria-pressed={wrap}
-                  onClick={() => setWrap(!wrap)}
-                >
-                  <WrapText size={14} />
-                </button>
+                <Tip label="Wrap long lines">
+                  <Button
+                    type="button"
+                    variant={wrap ? "secondary" : "ghost"}
+                    size="icon"
+                    aria-label="Wrap long lines"
+                    aria-pressed={wrap}
+                    onClick={() => setWrap(!wrap)}
+                  >
+                    <WrapText size={14} />
+                  </Button>
+                </Tip>
               )}
             </div>
           )}
 
-          <div className="min-h-0 flex-1 border-t border-line">
+          <div className="min-h-0 flex-1 border-t border-border">
             {response.sizeBytes === 0 ? (
               <Centered>
                 <div className="text-xs">The response has no body.</div>
@@ -274,14 +284,14 @@ function ResponseContent({ response }: { response: HttpResponseData }) {
               </div>
             ) : text === null ? (
               <Centered>
-                <FileQuestion size={26} className="text-faint" />
+                <FileQuestion size={26} className="text-muted-foreground/70" />
                 <div>
                   Binary response ({formatBytes(response.sizeBytes)}
                   {contentType ? `, ${contentType.split(";")[0]}` : ""}) cannot be shown as text.
                 </div>
-                <button type="button" className="btn btn-sm mt-1" onClick={() => void save()}>
+                <Button type="button" variant="outline" size="sm" className="mt-1" onClick={() => void save()}>
                   <Download size={13} /> Save to file
-                </button>
+                </Button>
               </Centered>
             ) : shown === "preview" ? (
               <iframe title="Response preview" sandbox="" className="h-full w-full border-0 bg-white" srcDoc={PREVIEW_CSP + text} />
@@ -300,54 +310,54 @@ function ResponseContent({ response }: { response: HttpResponseData }) {
 
       {section === "headers" && (
         <div className="min-h-0 flex-1 overflow-auto p-3">
-          <table className="selectable w-full border-collapse text-[12.5px]">
-            <tbody>
+          <Table className="selectable text-[12.5px]">
+            <TableBody>
               {response.headers.map(([name, value], index) => (
-                <tr key={index} className="border-b border-line align-top">
-                  <th scope="row" className="w-1/3 py-1.5 pr-3 text-left font-medium text-muted">
+                <TableRow key={index} className="hover:bg-transparent">
+                  <TableHead scope="row" className="h-auto w-1/3 py-1.5 pr-3 pl-0 align-top font-medium whitespace-normal text-muted-foreground">
                     {name}
-                  </th>
-                  <td className="py-1.5 font-mono break-all">{value}</td>
-                </tr>
+                  </TableHead>
+                  <TableCell className="py-1.5 pl-0 align-top font-mono break-all whitespace-normal">{value}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
 
       {section === "cookies" && (
         <div className="min-h-0 flex-1 overflow-auto p-3">
           {cookies.length === 0 ? (
-            <p className="m-0 text-xs text-muted">The response did not set any cookies.</p>
+            <p className="m-0 text-xs text-muted-foreground">The response did not set any cookies.</p>
           ) : (
-            <table className="selectable w-full border-collapse text-[12.5px]">
-              <thead>
-                <tr className="border-b border-line text-left text-xs text-muted">
+            <Table className="selectable text-[12.5px]">
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
                   {["Name", "Value", "Domain", "Path", "Expires", "Flags"].map((heading) => (
-                    <th key={heading} className="py-1.5 pr-3 font-medium">
+                    <TableHead key={heading} className="h-auto py-1.5 pr-3 pl-0 text-xs font-medium text-muted-foreground">
                       {heading}
-                    </th>
+                    </TableHead>
                   ))}
-                </tr>
-              </thead>
-              <tbody>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {cookies.map((cookie, index) => (
-                  <tr key={index} className="border-b border-line align-top">
-                    <td className="py-1.5 pr-3 font-medium">{cookie.name}</td>
-                    <td className="py-1.5 pr-3 font-mono break-all">{cookie.value}</td>
-                    <td className="py-1.5 pr-3">{cookie.attributes.domain ?? ""}</td>
-                    <td className="py-1.5 pr-3">{cookie.attributes.path ?? ""}</td>
-                    <td className="py-1.5 pr-3">{cookie.attributes.expires ?? cookie.attributes["max-age"] ?? "Session"}</td>
-                    <td className="py-1.5">
+                  <TableRow key={index} className="hover:bg-transparent">
+                    <TableCell className="py-1.5 pr-3 pl-0 align-top font-medium whitespace-normal">{cookie.name}</TableCell>
+                    <TableCell className="py-1.5 pr-3 pl-0 align-top font-mono break-all whitespace-normal">{cookie.value}</TableCell>
+                    <TableCell className="py-1.5 pr-3 pl-0 align-top whitespace-normal">{cookie.attributes.domain ?? ""}</TableCell>
+                    <TableCell className="py-1.5 pr-3 pl-0 align-top whitespace-normal">{cookie.attributes.path ?? ""}</TableCell>
+                    <TableCell className="py-1.5 pr-3 pl-0 align-top whitespace-normal">{cookie.attributes.expires ?? cookie.attributes["max-age"] ?? "Session"}</TableCell>
+                    <TableCell className="py-1.5 pl-0 align-top whitespace-normal">
                       {["secure", "httponly", "samesite"]
                         .filter((flag) => cookie.attributes[flag] !== undefined)
                         .map((flag) => (flag === "samesite" ? `SameSite=${cookie.attributes[flag]}` : flag === "httponly" ? "HttpOnly" : "Secure"))
                         .join(", ")}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           )}
         </div>
       )}

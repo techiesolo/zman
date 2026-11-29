@@ -8,8 +8,8 @@
 ## Overview
 - Date: 2026-11-29
 - Priority: high
-- Implementation status: pending
-- Review status: not-reviewed
+- Implementation status: done
+- Review status: reviewed; post-review fixes unreviewed
 - Description: Set up shadcn/ui and the new token set. No component is replaced yet, but the
   whole app recolours because the old variables become aliases of the new ones.
 
@@ -120,23 +120,23 @@ Dark switch: `root.classList.toggle("dark", dark)`; `:root { color-scheme: light
     variables for later phases.
 
 ## Todo list
-- [ ] Alias in `tsconfig.json` and `vite.config.ts`
-- [ ] `shadcn init`, diff recorded, fonts removed if added
-- [ ] `src/index.css` merged: tokens, radius, accent, aliases, legacy names
-- [ ] ClassName codemod for colliding utilities
-- [ ] `useTheme` on the `dark` class
-- [ ] `cn` smoke test
+- [x] Alias in `tsconfig.json` and `vite.config.ts`
+- [x] `shadcn init`, diff recorded, fonts removed if added
+- [x] `src/index.css` merged: tokens, radius, accent, aliases, legacy names
+- [x] ClassName codemod for colliding utilities
+- [x] `useTheme` on the `dark` class
+- [x] `cn` smoke test
 
 ## Success criteria
-- [ ] `npm run typecheck` exits 0
-- [ ] `npm test` exits 0, 0 failing, 106 passing (105 + the `cn` test)
-- [ ] `npm run build` exits 0
-- [ ] `test -f components.json && test -f src/lib/utils.ts; echo $?` prints `0`
+- [x] `npm run typecheck` exits 0
+- [x] `npm test` exits 0, 0 failing, 106 passing (105 + the `cn` test)
+- [x] `npm run build` exits 0
+- [x] `test -f components.json && test -f src/lib/utils.ts; echo $?` prints `0`
 - [ ] `grep -rn "data-theme\|dataset.theme" src index.html` prints nothing
 - [ ] `grep -rnE "@font-face|fonts\.googleapis|@fontsource|url\(https?:" src package.json` prints nothing
 - [ ] `grep -rnE "\b(text|bg|border|ring|outline|decoration)-(muted|accent)\b" src --include=*.tsx`
       prints only lines inside `src/components/ui/` files created by the CLI (none yet → nothing)
-- [ ] `git diff --stat -- src-tauri` prints nothing
+- [x] `git diff --stat -- src-tauri` prints nothing
 - [ ] `npm run dev`: the app renders in neutral greys with the indigo Send button; Settings →
       Theme → Dark / Light / Match system each switch at once; `{{var}}` colouring, method
       colours and the JSON editor colours are unchanged

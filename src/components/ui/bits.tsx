@@ -1,6 +1,9 @@
 import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { useApp, type Toast } from "../../store/app";
+import { Badge } from "./badge";
+import { Button } from "./button";
+import { Tabs, TabsList, TabsTrigger } from "./tabs";
 
 const METHOD_COLORS: Record<string, string> = {
   GET: "var(--m-get)",
@@ -46,28 +49,27 @@ interface TabStripProps<T extends string> {
 
 export function TabStrip<T extends string>({ tabs, active, onSelect, children, label }: TabStripProps<T>) {
   return (
-    <div className="flex flex-none items-center border-b border-line px-2">
-      <div role="tablist" aria-label={label} className="flex items-center">
+    <Tabs
+      value={active}
+      onValueChange={(id) => onSelect(id as T)}
+      className="flex-none items-center gap-0 border-b px-2 data-horizontal:flex-row"
+    >
+      <TabsList variant="line" aria-label={label} className="p-0">
         {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            aria-selected={tab.id === active}
-            onClick={() => onSelect(tab.id)}
-            className={`-mb-px flex h-8 items-center gap-1.5 border-b-2 bg-transparent px-2.5 text-[13px] ${
-              tab.id === active ? "border-accent text-fg" : "border-transparent text-muted hover:text-fg"
-            }`}
-          >
+          <TabsTrigger key={tab.id} value={tab.id} className="px-2.5">
             {tab.label}
-            {typeof tab.badge === "number" && tab.badge > 0 && <span className="text-[11px] text-ok">({tab.badge})</span>}
+            {typeof tab.badge === "number" && tab.badge > 0 && (
+              <Badge variant="secondary" className="h-4 px-1 text-2xs text-ok">
+                {tab.badge}
+              </Badge>
+            )}
             {tab.badge === true && <span className="h-1.5 w-1.5 rounded-full bg-ok" />}
-          </button>
+          </TabsTrigger>
         ))}
-      </div>
+      </TabsList>
       <div className="flex-1" />
       {children}
-    </div>
+    </Tabs>
   );
 }
 
@@ -80,22 +82,22 @@ function ToastItem({ toast }: { toast: Toast }) {
 
   const icon =
     toast.kind === "error" ? (
-      <AlertCircle size={16} className="text-danger" />
+      <AlertCircle size={16} className="text-destructive" />
     ) : toast.kind === "success" ? (
       <CheckCircle2 size={16} className="text-ok" />
     ) : (
-      <Info size={16} className="text-accent" />
+      <Info size={16} className="text-muted-foreground" />
     );
   return (
     <div
       role={toast.kind === "error" ? "alert" : "status"}
-      className="flex w-80 items-start gap-2 rounded-lg border border-line bg-surface py-2 pr-1.5 pl-3 shadow-[var(--shadow)]"
+      className="flex w-80 items-start gap-2 rounded-lg border bg-popover py-2 pr-1.5 pl-3 text-popover-foreground shadow-md"
     >
       <span className="mt-0.5 flex-none">{icon}</span>
       <span className="selectable min-w-0 flex-1 py-0.5 break-words">{toast.message}</span>
-      <button type="button" className="icon-btn" aria-label="Dismiss" onClick={() => dismiss(toast.id)}>
-        <X size={14} />
-      </button>
+      <Button type="button" variant="ghost" size="icon-sm" aria-label="Dismiss" onClick={() => dismiss(toast.id)}>
+        <X />
+      </Button>
     </div>
   );
 }

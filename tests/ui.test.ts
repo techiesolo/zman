@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { clampKvKey, KV_KEY_DEFAULT, KV_KEY_MAX, KV_KEY_MIN, kvKeyFromPointer } from "../src/lib/layout";
+import { fromSelectValue, toSelectValue } from "@/lib/selectValue";
+import { cn } from "@/lib/utils";
 import { clampZoom, stepZoom, ZOOM_MAX, ZOOM_MIN, zoomForKey } from "../src/lib/zoom";
 
 describe("zoom", () => {
@@ -92,5 +94,27 @@ describe("kv columns", () => {
     expect(clampKvKey(2)).toBe(KV_KEY_MAX);
     expect(clampKvKey(-1)).toBe(KV_KEY_MIN);
     expect(clampKvKey(0.6)).toBe(0.6);
+  });
+});
+
+describe("cn", () => {
+  it("resolves through the @ alias and lets a later class win", () => {
+    expect(cn("p-2", false, "p-4")).toBe("p-4");
+    expect(cn("text-sm", undefined, "font-medium")).toBe("text-sm font-medium");
+  });
+});
+
+describe("select values", () => {
+  it("round-trips the empty value, which the select itself cannot hold", () => {
+    expect(toSelectValue("")).not.toBe("");
+    expect(fromSelectValue(toSelectValue(""))).toBe("");
+  });
+
+  it("passes every other value through unchanged", () => {
+    for (const value of ["GET", "header", "3f2a-id", " ", "0"]) {
+      expect(toSelectValue(value)).toBe(value);
+      expect(fromSelectValue(value)).toBe(value);
+      expect(fromSelectValue(toSelectValue(value))).toBe(value);
+    }
   });
 });

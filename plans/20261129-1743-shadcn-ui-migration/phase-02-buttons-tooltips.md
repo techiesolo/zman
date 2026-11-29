@@ -8,8 +8,8 @@
 ## Overview
 - Date: 2026-11-29
 - Priority: high
-- Implementation status: pending
-- Review status: not-reviewed
+- Implementation status: done
+- Review status: reviewed; post-review fixes unreviewed
 - Description: Replace every `.btn*` / `.icon-btn` button with shadcn `Button`, and every
   `title=` tooltip on a control with shadcn `Tooltip`.
 
@@ -81,15 +81,15 @@
    still be mid-flight); nothing references it after this phase.
 
 ## Todo list
-- [ ] `button`, `button-group`, `tooltip` added and sized
-- [ ] `Tip` + `TooltipProvider`
-- [ ] All buttons converted (15 files)
-- [ ] All control tooltips converted
+- [x] `button`, `button-group`, `tooltip` added and sized
+- [x] `Tip` + `TooltipProvider`
+- [x] All buttons converted (15 files)
+- [x] All control tooltips converted
 
 ## Success criteria
-- [ ] `npm run typecheck` exits 0
-- [ ] `npm test` exits 0, 0 failing
-- [ ] `npm run build` exits 0
+- [x] `npm run typecheck` exits 0
+- [x] `npm test` exits 0, 0 failing
+- [x] `npm run build` exits 0
 - [ ] `grep -rnE "className=\"[^\"]*\b(btn|icon-btn)\b" src --include=*.tsx` prints nothing
 - [ ] `grep -rn "<button" src --include=*.tsx | grep -v "components/ui/"` lists only the
       deliberate unstyled ones: Sidebar view tabs, Sidebar link, Sidebar switch, Settings `Toggle`,

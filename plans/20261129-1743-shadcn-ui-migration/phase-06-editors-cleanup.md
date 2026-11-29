@@ -8,8 +8,8 @@
 ## Overview
 - Date: 2026-11-29
 - Priority: medium
-- Implementation status: pending
-- Review status: not-reviewed
+- Implementation status: done
+- Review status: reviewed; post-review fixes unreviewed
 - Description: Re-theme the three custom widgets that stay custom (CodeMirror, `KVTable`,
   `VarInput`), then delete the legacy classes, variables, aliases and unused packages.
 
@@ -93,25 +93,25 @@ unused packages.
 11. `cargo check --manifest-path src-tauri/Cargo.toml`.
 
 ## Todo list
-- [ ] CodeMirror on new tokens
-- [ ] `KVTable` and `VarInput` on new tokens
-- [ ] Legacy CSS classes deleted
-- [ ] Legacy theme names and alias variables deleted
-- [ ] Unused Radix packages removed
-- [ ] README note
-- [ ] Bundle size recorded
+- [x] CodeMirror on new tokens
+- [x] `KVTable` and `VarInput` on new tokens
+- [x] Legacy CSS classes deleted
+- [x] Legacy theme names and alias variables deleted
+- [x] Unused Radix packages removed
+- [x] README note
+- [x] Bundle size recorded
 - [ ] Walk-through in both themes and two zoom levels
 
 ## Success criteria
-- [ ] `npm run typecheck` exits 0
-- [ ] `npm test` exits 0, 0 failing
-- [ ] `npm run build` exits 0 with no chunk-size warning
+- [x] `npm run typecheck` exits 0
+- [x] `npm test` exits 0, 0 failing
+- [x] `npm run build` exits 0 with no chunk-size warning
 - [ ] `grep -nE "^\s*\.(btn|icon-btn|input|cell-input|label|menu)" src/index.css` prints nothing
 - [ ] `grep -nE "^\s*--(surface|panel|hover|active|line|fg|faint|accent-hover|accent-soft|accent-fg|danger):" src/index.css` prints nothing
 - [ ] `grep -rnE "var\(--(surface|panel|hover|active|line|fg|faint|accent-hover|accent-soft|accent-fg|danger)\)" src` prints nothing
 - [ ] `grep -rnE "\b(bg|text|border)-(surface|panel|hover|active|line|fg|fg-muted|faint|brand)\b" src` prints nothing
 - [ ] For every `@radix-ui/react-*` in `package.json`, `grep -rn` of its name in `src` has a hit
-- [ ] `cargo check --manifest-path src-tauri/Cargo.toml` exits 0
+- [x] `cargo check --manifest-path src-tauri/Cargo.toml` exits 0
 - [ ] `npm run dev`: a JSON body shows syntax colours, the active line and the selection in both
       themes; `{{var}}` in the body is coloured; the response body is readable
 - [ ] `npm run dev`: the Key/Value border still drags and double-click resets it

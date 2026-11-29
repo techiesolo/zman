@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Auth } from "../model/types";
 import { VarInput } from "./ui/VarInput";
+import { OptionSelect } from "@/components/ui/OptionSelect";
 
 type AuthType = Auth["type"];
 
@@ -36,7 +37,7 @@ function blank(type: AuthType, previous: Auth): Auth {
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="label">{label}</span>
+      <span className="mb-1 block text-xs font-medium text-muted-foreground">{label}</span>
       {children}
     </label>
   );
@@ -59,46 +60,42 @@ export function AuthEditor({ auth, onChange, allowInherit, inherited }: AuthEdit
   return (
     <div className="flex max-w-xl flex-col gap-3">
       <Field label="Type">
-        <select
-          className="input w-56"
+        <OptionSelect
+          ariaLabel="Authorization type"
+          className="w-56"
           value={auth.type}
-          onChange={(e) => onChange(blank(e.target.value as AuthType, auth))}
-        >
-          {types.map((type) => (
-            <option key={type} value={type}>
-              {type === "unsupported" ? describe(auth) : LABELS[type]}
-            </option>
-          ))}
-        </select>
+          onChange={(type) => onChange(blank(type, auth))}
+          options={types.map((type) => ({ value: type, label: type === "unsupported" ? describe(auth) : LABELS[type] }))}
+        />
       </Field>
 
       {auth.type === "inherit" && (
-        <p className="m-0 text-xs leading-relaxed text-muted">
+        <p className="m-0 text-xs leading-relaxed text-muted-foreground">
           {inherited?.from ? (
             <>
-              Uses <b className="text-fg">{describe(inherited.auth)}</b> from <b className="text-fg">{inherited.from}</b>.
+              Uses <b className="text-foreground">{describe(inherited.auth)}</b> from <b className="text-foreground">{inherited.from}</b>.
             </>
           ) : (
             "No parent folder or collection defines authorization, so the request is sent without it."
           )}
         </p>
       )}
-      {auth.type === "none" && <p className="m-0 text-xs text-muted">The request is sent without authorization.</p>}
+      {auth.type === "none" && <p className="m-0 text-xs text-muted-foreground">The request is sent without authorization.</p>}
 
       {auth.type === "basic" && (
         <>
           <Field label="Username">
-            <VarInput className="input" value={auth.username} onChange={(username) => onChange({ ...auth, username })} ariaLabel="Username" />
+            <VarInput variant="field" value={auth.username} onChange={(username) => onChange({ ...auth, username })} ariaLabel="Username" />
           </Field>
           <Field label="Password">
-            <VarInput className="input" value={auth.password} onChange={(password) => onChange({ ...auth, password })} ariaLabel="Password" />
+            <VarInput variant="field" value={auth.password} onChange={(password) => onChange({ ...auth, password })} ariaLabel="Password" />
           </Field>
         </>
       )}
 
       {auth.type === "bearer" && (
         <Field label="Token">
-          <VarInput className="input" mono value={auth.token} onChange={(token) => onChange({ ...auth, token })} ariaLabel="Token" />
+          <VarInput variant="field" mono value={auth.token} onChange={(token) => onChange({ ...auth, token })} ariaLabel="Token" />
         </Field>
       )}
 
@@ -106,7 +103,7 @@ export function AuthEditor({ auth, onChange, allowInherit, inherited }: AuthEdit
         <>
           <Field label="Key">
             <VarInput
-              className="input"
+              variant="field"
               value={auth.key}
               onChange={(key) => onChange({ ...auth, key })}
               placeholder="X-API-Key"
@@ -114,17 +111,19 @@ export function AuthEditor({ auth, onChange, allowInherit, inherited }: AuthEdit
             />
           </Field>
           <Field label="Value">
-            <VarInput className="input" mono value={auth.value} onChange={(value) => onChange({ ...auth, value })} ariaLabel="Value" />
+            <VarInput variant="field" mono value={auth.value} onChange={(value) => onChange({ ...auth, value })} ariaLabel="Value" />
           </Field>
           <Field label="Add to">
-            <select
-              className="input w-56"
+            <OptionSelect
+              ariaLabel="Add to"
+              className="w-56"
               value={auth.in}
-              onChange={(e) => onChange({ ...auth, in: e.target.value as "header" | "query" })}
-            >
-              <option value="header">Header</option>
-              <option value="query">Query params</option>
-            </select>
+              onChange={(target) => onChange({ ...auth, in: target })}
+              options={[
+                { value: "header", label: "Header" },
+                { value: "query", label: "Query params" },
+              ]}
+            />
           </Field>
         </>
       )}

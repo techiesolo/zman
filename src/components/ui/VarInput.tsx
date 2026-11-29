@@ -1,13 +1,14 @@
 import { useRef, type ClipboardEvent, type KeyboardEvent, type ReactNode } from "react";
 import { findVariableTokens } from "../../lib/variables";
 import { useVars } from "../vars";
+import { inputVariants } from "./input";
 
 interface VarInputProps {
   value: string;
   onChange(value: string): void;
   placeholder?: string;
-  /** Classes for the input itself; the backdrop copies its box. */
-  className?: string;
+  /** A bordered form field, or a borderless input that fills a table cell. */
+  variant?: "field" | "cell";
   mono?: boolean;
   autoFocus?: boolean;
   ariaLabel?: string;
@@ -24,7 +25,7 @@ export function VarInput({
   value,
   onChange,
   placeholder,
-  className = "cell-input",
+  variant = "cell",
   mono = false,
   autoFocus,
   ariaLabel,
@@ -61,17 +62,18 @@ export function VarInput({
     title = [...lines].join("\n");
   }
 
-  const font = mono ? "font-mono text-[12.5px]" : "";
+  const box = `${inputVariants({ variant })} ${mono ? "font-mono text-[12.5px]" : ""}`;
 
   return (
     <div className="var-input min-w-0 flex-1" title={title}>
       {highlighted && (
-        <div ref={backdrop} aria-hidden className={`var-backdrop flex items-center ${className} ${font}`}>
+        <div ref={backdrop} aria-hidden className={`var-backdrop flex items-center ${box}`}>
           <span className="flex-none">{parts}</span>
         </div>
       )}
       <input
-        className={`${className} ${font} ${highlighted ? "var-highlighted" : ""}`}
+        data-slot="input"
+        className={`${box} ${highlighted ? "var-highlighted" : ""}`}
         value={value}
         placeholder={placeholder}
         autoFocus={autoFocus}

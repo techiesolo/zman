@@ -6,6 +6,8 @@ import { ImportError, importPostmanJson } from "../../lib/postman/import";
 import type { KV } from "../../model/types";
 import { useApp } from "../../store/app";
 import { Modal } from "../ui/Modal";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 
 interface Outcome {
   id: number;
@@ -116,15 +118,15 @@ export function ImportDialog() {
       width={640}
       tall
       footer={
-        <button type="button" className="btn btn-primary" onClick={app.closeDialog}>
+        <Button type="button" onClick={app.closeDialog}>
           Done
-        </button>
+        </Button>
       }
     >
       <div className="flex flex-col gap-3">
         <div
           className={`flex flex-col items-center gap-2 rounded-lg border border-dashed px-4 py-6 text-center ${
-            over ? "border-accent bg-accent-soft" : "border-line"
+            over ? "border-primary bg-primary/10" : "border-border"
           }`}
           onDragOver={(e) => {
             e.preventDefault();
@@ -133,30 +135,30 @@ export function ImportDialog() {
           onDragLeave={() => setOver(false)}
           onDrop={(e) => void drop(e)}
         >
-          <FileUp size={24} className="text-faint" />
+          <FileUp size={24} className="text-muted-foreground/70" />
           <div>Drop Postman files here</div>
-          <div className="text-xs text-muted">Collections (v2.0 and v2.1), environments and globals exported from Postman.</div>
-          <button type="button" className="btn mt-1" disabled={busy} onClick={() => void choose()}>
+          <div className="text-xs text-muted-foreground">Collections (v2.0 and v2.1), environments and globals exported from Postman.</div>
+          <Button type="button" variant="outline" className="mt-1" disabled={busy} onClick={() => void choose()}>
             Choose files…
-          </button>
+          </Button>
         </div>
 
         <div>
-          <label className="label" htmlFor="import-paste">
+          <label className="mb-1 block text-xs font-medium text-muted-foreground" htmlFor="import-paste">
             Or paste collection JSON or a cURL command
           </label>
-          <textarea
+          <Textarea
             id="import-paste"
-            className="input h-24 resize-none font-mono text-xs"
+            className="h-24 resize-none font-mono text-xs"
             spellCheck={false}
             placeholder={"curl https://api.example.com/users -H 'Accept: application/json'"}
             value={pasted}
             onChange={(e) => setPasted(e.target.value)}
           />
           <div className="mt-2 flex justify-end">
-            <button
+            <Button
               type="button"
-              className="btn"
+              variant="outline"
               disabled={pasted.trim() === ""}
               onClick={() => {
                 run([{ name: "Pasted text", contents: pasted }]);
@@ -164,25 +166,25 @@ export function ImportDialog() {
               }}
             >
               Import pasted text
-            </button>
+            </Button>
           </div>
         </div>
 
         {outcomes.length > 0 && (
           <ul className="m-0 flex list-none flex-col gap-2 p-0" aria-label="Import results">
             {outcomes.map((outcome) => (
-              <li key={outcome.id} className={`rounded-md border px-3 py-2 ${outcome.ok ? "border-line" : "border-danger bg-danger-soft"}`}>
+              <li key={outcome.id} className={`rounded-md border px-3 py-2 ${outcome.ok ? "border-border" : "border-destructive bg-destructive/10"}`}>
                 <div className="flex items-start gap-2">
                   {outcome.ok ? (
                     <CheckCircle2 size={16} className="mt-0.5 flex-none text-ok" />
                   ) : (
-                    <XCircle size={16} className="mt-0.5 flex-none text-danger" />
+                    <XCircle size={16} className="mt-0.5 flex-none text-destructive" />
                   )}
                   <div className="selectable min-w-0 flex-1">
                     <div className="truncate font-medium">{outcome.ok ? outcome.title : `Could not import ${outcome.title}`}</div>
-                    <div className="text-xs leading-relaxed text-muted">{outcome.detail}</div>
+                    <div className="text-xs leading-relaxed text-muted-foreground">{outcome.detail}</div>
                     {outcome.ok && outcome.source !== outcome.title && !outcome.source.endsWith(" text") && (
-                      <div className="truncate text-xs text-faint">{outcome.source}</div>
+                      <div className="truncate text-xs text-muted-foreground/70">{outcome.source}</div>
                     )}
                   </div>
                 </div>
