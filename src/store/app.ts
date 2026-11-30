@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { immer } from "zustand/middleware/immer";
 import { backend } from "../backend";
 import { buildRequest, effectiveAuth } from "../lib/buildRequest";
+import { KV_KEY_DEFAULT } from "../lib/layout";
 import { childrenOf, cloneCollection, cloneItem, containsId, findRequest, locate, walk } from "../lib/tree";
 import { buildVarMap } from "../lib/variables";
 import { emptyRequest, newCollection, newEnvironment, newFolder, newId, newRequestItem } from "../model/factory";
@@ -52,8 +53,7 @@ export const IDLE: TabRuntime = { sending: false, sendId: null, response: null, 
 export type DialogState =
   | { type: "import" }
   | { type: "settings" }
-  | { type: "saveAs"; tabId: string; closeAfter: boolean }
-  | { type: "closeTab"; tabId: string }
+  | { type: "saveAs"; tabId: string }
   | { type: "code"; tabId: string }
   | { type: "variables"; target: { kind: "globals" } | { kind: "environment"; id: string } }
   | { type: "collection"; collectionId: string; folderId: string | null }
@@ -91,7 +91,7 @@ export interface AppState {
   /** Expanded collections and folders in the sidebar, by id. */
   expanded: Record<string, boolean>;
   sidebarView: SidebarView;
-  layout: { sidebar: number; response: number };
+  layout: { sidebar: number; response: number; kvKey: number };
   runtime: Record<string, TabRuntime>;
   dialog: DialogState | null;
   toasts: Toast[];
@@ -129,7 +129,6 @@ export interface AppState {
   openHistory(entry: HistoryEntry): void;
   setActiveTab(id: string): void;
   closeTab(id: string): void;
-  /** Closes the tab, asking first if it has unsaved changes. */
   requestCloseTab(id: string): void;
   renameTab(id: string, name: string): void;
   updateDraft(id: string, recipe: (draft: RequestDef) => void): void;
@@ -188,7 +187,7 @@ export const useApp = create<AppState>()(
     activeEnvId: null,
     expanded: {},
     sidebarView: "collections",
-    layout: { sidebar: 300, response: 0.45 },
+    layout: { sidebar: 300, response: 0.45, kvKey: KV_KEY_DEFAULT },
     runtime: {},
     dialog: null,
     toasts: [],
@@ -459,7 +458,7 @@ export const useApp = create<AppState>()(
         // collection variables working.
         source: saved ? { ...entry.source! } : null,
         draft: structuredClone(entry.request),
-        touched: true,
+        touched: !saved,
       };
       set((s) => {
         const open = saved
@@ -469,6 +468,7 @@ export const useApp = create<AppState>()(
           : undefined;
         if (open) {
           open.draft = tab.draft;
+          open.touched = false;
           s.activeTabId = open.id;
         } else {
           s.tabs.push(tab);
@@ -496,8 +496,8 @@ export const useApp = create<AppState>()(
       const state = get();
       const tab = state.tabs.find((t) => t.id === id);
       if (!tab) return;
-      if (isTabDirty(state, tab)) state.openDialog({ type: "closeTab", tabId: id });
-      else state.closeTab(id);
+      if (tab.source && tab.touched && isTabDirty(state, tab)) state.saveTab(id);
+      state.closeTab(id);
     },
     renameTab(id, name) {
       set((s) => {
@@ -518,7 +518,7 @@ export const useApp = create<AppState>()(
       const tab = state.tabs.find((t) => t.id === id);
       if (!tab) return false;
       if (!tab.source) {
-        state.openDialog({ type: "saveAs", tabId: id, closeAfter: false });
+        state.openDialog({ type: "saveAs", tabId: id });
         return false;
       }
       const source = tab.source;

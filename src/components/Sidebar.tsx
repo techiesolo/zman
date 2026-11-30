@@ -26,6 +26,11 @@ import { useApp, type ItemRef, type SidebarView } from "../store/app";
 import { confirmDelete, exportCollectionFile, exportEnvironmentFile, exportGlobalsFile } from "./actions";
 import { MethodBadge } from "./ui/bits";
 import { Dropdown, WithContextMenu, type MenuEntry } from "./ui/Menu";
+import { Button } from "@/components/ui/button";
+import { Tip } from "@/components/ui/tip";
+import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const VIEWS: { id: SidebarView; label: string }[] = [
   { id: "collections", label: "Collections" },
@@ -37,23 +42,20 @@ export function Sidebar() {
   const view = useApp((s) => s.sidebarView);
   const setView = useApp((s) => s.setSidebarView);
   return (
-    <div className="flex h-full min-h-0 flex-col bg-panel">
-      <div role="tablist" aria-label="Sidebar" className="flex flex-none gap-1 border-b border-line p-1.5">
-        {VIEWS.map((v) => (
-          <button
-            key={v.id}
-            type="button"
-            role="tab"
-            aria-selected={view === v.id}
-            onClick={() => setView(v.id)}
-            className={`h-7 min-w-0 flex-auto truncate rounded-md border-0 px-1.5 text-xs font-medium ${
-              view === v.id ? "bg-active text-fg" : "bg-transparent text-muted hover:bg-hover hover:text-fg"
-            }`}
-          >
-            {v.label}
-          </button>
-        ))}
-      </div>
+    <div className="flex h-full min-h-0 flex-col bg-sidebar">
+      <Tabs
+        value={view}
+        onValueChange={(id) => setView(id as SidebarView)}
+        className="flex-none border-b border-sidebar-border p-1.5"
+      >
+        <TabsList aria-label="Sidebar" className="w-full bg-sidebar-accent group-data-horizontal/tabs:h-7">
+          {VIEWS.map((v) => (
+            <TabsTrigger key={v.id} value={v.id} className="min-w-0 text-xs">
+              <span className="truncate">{v.label}</span>
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
       {view === "collections" && <CollectionsPanel />}
       {view === "environments" && <EnvironmentsPanel />}
       {view === "history" && <HistoryPanel />}
@@ -66,14 +68,14 @@ export function Sidebar() {
 function PanelHeader({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="flex h-9 flex-none items-center gap-0.5 pr-1.5 pl-3">
-      <span className="flex-1 truncate text-[11px] font-semibold tracking-wider text-muted uppercase">{title}</span>
+      <span className="flex-1 truncate text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">{title}</span>
       {children}
     </div>
   );
 }
 
 function Empty({ children }: { children: ReactNode }) {
-  return <div className="px-4 py-6 text-center text-xs leading-relaxed text-muted">{children}</div>;
+  return <div className="px-4 py-6 text-center text-xs leading-relaxed text-muted-foreground">{children}</div>;
 }
 
 function RenameInput({ initial, onDone }: { initial: string; onDone(name: string | null): void }) {
@@ -86,10 +88,10 @@ function RenameInput({ initial, onDone }: { initial: string; onDone(name: string
     onDone(commit && name !== "" ? name : null);
   };
   return (
-    <input
+    <Input
       autoFocus
       aria-label="Name"
-      className="input h-6 flex-1 px-1.5"
+      className="h-6 flex-1 px-1.5"
       value={value}
       onChange={(e) => setValue(e.target.value)}
       onFocus={(e) => e.target.select()}
@@ -117,14 +119,16 @@ function activate(run: () => void) {
 function MoreButton({ entries, label }: { entries: MenuEntry[]; label: string }) {
   return (
     <Dropdown entries={entries} align="start">
-      <button
+      <Button
         type="button"
         aria-label={label}
-        className="icon-btn h-6 w-6 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
+        variant="ghost"
+        size="icon-sm"
+        className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
         onClick={(e) => e.stopPropagation()}
       >
         <MoreHorizontal size={15} />
-      </button>
+      </Button>
     </Dropdown>
   );
 }
@@ -154,9 +158,9 @@ function matches(item: Item, filter: string): boolean {
 }
 
 const DROP_CLASS: Record<DropPosition, string> = {
-  before: "shadow-[inset_0_2px_0_var(--accent)]",
-  after: "shadow-[inset_0_-2px_0_var(--accent)]",
-  inside: "bg-accent-soft",
+  before: "shadow-[inset_0_2px_0_var(--primary)]",
+  after: "shadow-[inset_0_-2px_0_var(--primary)]",
+  inside: "bg-primary/10",
 };
 
 function dropPosition(event: DragEvent, container: boolean): DropPosition {
@@ -183,38 +187,44 @@ function CollectionsPanel() {
   return (
     <TreeContext.Provider value={{ filter: needle, renaming, setRenaming, drop, setDrop, activeRequestId }}>
       <PanelHeader title="Collections">
-        <button type="button" className="icon-btn" title="Import" aria-label="Import" onClick={() => openDialog({ type: "import" })}>
-          <Upload size={15} />
-        </button>
-        <button
-          type="button"
-          className="icon-btn"
-          title="New collection"
-          aria-label="New collection"
-          onClick={() => setRenaming(addCollection())}
-        >
-          <Plus size={16} />
-        </button>
+        <Tip label="Import">
+          <Button type="button" variant="ghost" size="icon" aria-label="Import" onClick={() => openDialog({ type: "import" })}>
+            <Upload size={15} />
+          </Button>
+        </Tip>
+        <Tip label="New collection">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="New collection"
+            onClick={() => setRenaming(addCollection())}
+          >
+            <Plus size={16} />
+          </Button>
+        </Tip>
       </PanelHeader>
       {collections.length > 0 && (
         <div className="relative mx-2 mb-1.5 flex-none">
-          <Search size={13} className="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-faint" />
-          <input
-            className="input h-7 pr-6 pl-7 text-xs"
+          <Search size={13} className="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-muted-foreground/70" />
+          <Input
+            className="h-7 pr-6 pl-7 text-xs"
             placeholder="Filter"
             aria-label="Filter collections"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
           />
           {filter && (
-            <button
+            <Button
               type="button"
-              className="icon-btn absolute top-0.5 right-0.5 h-6 w-6"
+              variant="ghost"
+              size="icon-sm"
+              className="absolute top-0.5 right-0.5"
               aria-label="Clear filter"
               onClick={() => setFilter("")}
             >
               <X size={13} />
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -232,12 +242,12 @@ function CollectionsPanel() {
           <Empty>
             No collections yet.
             <div className="mt-3 flex flex-col items-center gap-2">
-              <button type="button" className="btn btn-sm" onClick={() => openDialog({ type: "import" })}>
+              <Button type="button" variant="outline" size="sm" onClick={() => openDialog({ type: "import" })}>
                 <Upload size={13} /> Import from Postman
-              </button>
-              <button type="button" className="btn btn-sm btn-ghost" onClick={() => setRenaming(addCollection())}>
+              </Button>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setRenaming(addCollection())}>
                 <Plus size={13} /> New collection
-              </button>
+              </Button>
             </div>
           </Empty>
         ) : visible.length === 0 ? (
@@ -300,7 +310,7 @@ function CollectionNode({ collection }: { collection: Collection }) {
           role="button"
           tabIndex={0}
           aria-expanded={expanded}
-          className={`group flex h-7 items-center gap-1 pr-1 pl-1.5 hover:bg-hover ${
+          className={`group flex h-7 items-center gap-1 pr-1 pl-1.5 hover:bg-sidebar-accent/60 ${
             tree.drop?.id === id ? DROP_CLASS.inside : ""
           }`}
           onClick={toggle}
@@ -318,7 +328,7 @@ function CollectionNode({ collection }: { collection: Collection }) {
             dragged = null;
           }}
         >
-          <span className="flex w-4 flex-none justify-center text-muted">
+          <span className="flex w-4 flex-none justify-center text-muted-foreground">
             {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
           </span>
           {tree.renaming === id ? (
@@ -341,11 +351,11 @@ function CollectionNode({ collection }: { collection: Collection }) {
       </WithContextMenu>
       {expanded &&
         (children.length === 0 ? (
-          <div className="py-1 pr-2 pl-7 text-xs text-faint">
+          <div className="py-1 pr-2 pl-7 text-xs text-muted-foreground/70">
             Empty.{" "}
-            <button type="button" className="border-0 bg-transparent p-0 text-accent hover:underline" onClick={newRequest}>
+            <Button type="button" variant="link" size="xs" className="h-auto p-0" onClick={newRequest}>
               Add a request
-            </button>
+            </Button>
           </div>
         ) : (
           children.map((item) => (
@@ -447,7 +457,7 @@ function ItemNode({ collectionId, parentId, index, item, depth, forceShow }: Ite
           aria-expanded={isFolder ? expanded : undefined}
           aria-current={selected ? "true" : undefined}
           draggable={tree.renaming !== item.id && filter === ""}
-          className={`group flex h-7 items-center gap-1.5 pr-1 ${selected ? "bg-active" : "hover:bg-hover"} ${hint}`}
+          className={`group flex h-7 items-center gap-1.5 pr-1 ${selected ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/60"} ${hint}`}
           style={{ paddingLeft: 6 + depth * 14 }}
           onClick={open}
           onKeyDown={activate(open)}
@@ -478,10 +488,10 @@ function ItemNode({ collectionId, parentId, index, item, depth, forceShow }: Ite
         >
           {isFolder ? (
             <>
-              <span className="flex w-4 flex-none justify-center text-muted">
+              <span className="flex w-4 flex-none justify-center text-muted-foreground">
                 {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
               </span>
-              <span className="flex-none text-muted">{expanded ? <FolderOpen size={14} /> : <Folder size={14} />}</span>
+              <span className="flex-none text-muted-foreground">{expanded ? <FolderOpen size={14} /> : <Folder size={14} />}</span>
             </>
           ) : (
             <MethodBadge method={item.request.method} className="w-9 text-right" />
@@ -541,37 +551,41 @@ function EnvironmentsPanel() {
   return (
     <>
       <PanelHeader title="Environments">
-        <button type="button" className="icon-btn" title="Import" aria-label="Import" onClick={() => app.openDialog({ type: "import" })}>
-          <Upload size={15} />
-        </button>
-        <button type="button" className="icon-btn" title="New environment" aria-label="New environment" onClick={add}>
-          <Plus size={16} />
-        </button>
+        <Tip label="Import">
+          <Button type="button" variant="ghost" size="icon" aria-label="Import" onClick={() => app.openDialog({ type: "import" })}>
+            <Upload size={15} />
+          </Button>
+        </Tip>
+        <Tip label="New environment">
+          <Button type="button" variant="ghost" size="icon" aria-label="New environment" onClick={add}>
+            <Plus size={16} />
+          </Button>
+        </Tip>
       </PanelHeader>
       <div className="min-h-0 flex-1 overflow-y-auto pb-4">
         <WithContextMenu entries={globalsEntries}>
           <div
             role="button"
             tabIndex={0}
-            className="group flex h-8 items-center gap-2 pr-1 pl-3 hover:bg-hover"
+            className="group flex h-8 items-center gap-2 pr-1 pl-3 hover:bg-sidebar-accent/60"
             onClick={globalsEntries[0] !== "separator" ? globalsEntries[0]!.onSelect : undefined}
             onKeyDown={activate(() => app.openDialog({ type: "variables", target: { kind: "globals" } }))}
           >
-            <Globe size={14} className="flex-none text-muted" />
+            <Globe size={14} className="flex-none text-muted-foreground" />
             <span className="min-w-0 flex-1 truncate">Globals</span>
-            <span className="text-xs text-faint group-hover:hidden">{globals.length}</span>
+            <span className="text-xs text-muted-foreground/70 group-hover:hidden">{globals.length}</span>
             <MoreButton entries={globalsEntries} label="Actions for Globals" />
           </div>
         </WithContextMenu>
-        <div className="mx-3 my-1 h-px bg-line" />
+        <div className="mx-3 my-1 h-px bg-sidebar-border" />
         {environments.length === 0 && (
           <Empty>
             An environment is a set of variables, such as a base URL and a token for “staging”. Use them in requests as{" "}
             <code className="font-mono text-[var(--var-ok)]">{"{{name}}"}</code>.
             <div className="mt-3">
-              <button type="button" className="btn btn-sm" onClick={add}>
+              <Button type="button" variant="outline" size="sm" onClick={add}>
                 <Plus size={13} /> New environment
-              </button>
+              </Button>
             </div>
           </Empty>
         )}
@@ -610,30 +624,25 @@ function EnvironmentRow({ environment, active }: { environment: Environment; act
       <div
         role="button"
         tabIndex={0}
-        className="group flex h-8 items-center gap-2 pr-1 pl-3 hover:bg-hover"
+        className="group flex h-8 items-center gap-2 pr-1 pl-3 hover:bg-sidebar-accent/60"
         onClick={edit}
         onKeyDown={activate(edit)}
       >
-        <button
-          type="button"
-          role="switch"
-          aria-checked={active}
-          aria-label={`Use ${environment.name}`}
-          title={active ? "Active environment" : "Set active"}
-          className={`flex h-4 w-4 flex-none items-center justify-center rounded-full border p-0 ${
-            active ? "border-accent bg-accent text-accent-fg" : "border-faint bg-transparent text-transparent hover:border-accent"
-          }`}
-          onClick={(e) => {
-            e.stopPropagation();
-            app.setActiveEnv(active ? null : id);
-          }}
-        >
-          <Check size={11} strokeWidth={3} />
-        </button>
+        <Tip label={active ? "Active environment" : "Set active"}>
+          <span className="flex flex-none">
+            <Checkbox
+              checked={active}
+              aria-label={`Use ${environment.name}`}
+              className="rounded-full"
+              onClick={(e) => e.stopPropagation()}
+              onCheckedChange={(use) => app.setActiveEnv(use === true ? id : null)}
+            />
+          </span>
+        </Tip>
         <span className={`min-w-0 flex-1 truncate ${active ? "font-semibold" : ""}`} title={environment.name}>
           {environment.name}
         </span>
-        <span className="text-xs text-faint group-hover:hidden">{environment.variables.length}</span>
+        <span className="text-xs text-muted-foreground/70 group-hover:hidden">{environment.variables.length}</span>
         <MoreButton entries={entries} label={`Actions for ${environment.name}`} />
       </div>
     </WithContextMenu>
@@ -667,26 +676,28 @@ function HistoryPanel() {
   return (
     <>
       <PanelHeader title="History">
-        <button
-          type="button"
-          className="icon-btn"
-          title="Clear history"
-          aria-label="Clear history"
-          disabled={history.length === 0}
-          onClick={() =>
-            confirmDelete("all history", `${history.length} entr${history.length === 1 ? "y" : "ies"} will be removed.`, () =>
-              app.clearHistory(),
-            )
-          }
-        >
-          <Trash2 size={14} />
-        </button>
+        <Tip label="Clear history">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Clear history"
+            disabled={history.length === 0}
+            onClick={() =>
+              confirmDelete("all history", `${history.length} entr${history.length === 1 ? "y" : "ies"} will be removed.`, () =>
+                app.clearHistory(),
+              )
+            }
+          >
+            <Trash2 size={14} />
+          </Button>
+        </Tip>
       </PanelHeader>
       <div className="min-h-0 flex-1 overflow-y-auto pb-4">
         {history.length === 0 && <Empty>Requests you send show up here, newest first.</Empty>}
         {groups.map((group) => (
           <div key={group.label}>
-            <div className="px-3 pt-2 pb-1 text-[11px] font-medium text-faint">{group.label}</div>
+            <div className="px-3 pt-2 pb-1 text-[11px] font-medium text-muted-foreground/70">{group.label}</div>
             {group.entries.map((entry) => (
               <HistoryRow key={entry.id} entry={entry} />
             ))}
@@ -701,13 +712,13 @@ function HistoryRow({ entry }: { entry: HistoryEntry }) {
   const app = useApp.getState();
   const open = () => app.openHistory(entry);
   const failed = entry.error !== undefined;
-  const statusColor = failed || (entry.status ?? 0) >= 400 ? "text-danger" : (entry.status ?? 0) >= 300 ? "text-warn" : "text-ok";
+  const statusColor = failed || (entry.status ?? 0) >= 400 ? "text-destructive" : (entry.status ?? 0) >= 300 ? "text-warn" : "text-ok";
   const time = new Date(entry.at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
   return (
     <div
       role="button"
       tabIndex={0}
-      className="group flex items-center gap-2 py-1 pr-1 pl-3 hover:bg-hover"
+      className="group flex items-center gap-2 py-1 pr-1 pl-3 hover:bg-sidebar-accent/60"
       title={`${entry.request.method} ${entry.resolvedUrl}${entry.error ? `\n${entry.error}` : ""}`}
       onClick={open}
       onKeyDown={activate(open)}
@@ -715,15 +726,17 @@ function HistoryRow({ entry }: { entry: HistoryEntry }) {
       <MethodBadge method={entry.request.method} className="w-9 text-right" />
       <div className="min-w-0 flex-1">
         <div className="truncate">{entry.resolvedUrl.replace(/^https?:\/\//, "") || entry.name}</div>
-        <div className="flex gap-2 text-[11px] text-faint">
+        <div className="flex gap-2 text-[11px] text-muted-foreground/70">
           <span className={statusColor}>{failed ? "Error" : entry.status}</span>
           {entry.timeMs !== undefined && <span>{formatDuration(entry.timeMs)}</span>}
           <span>{time}</span>
         </div>
       </div>
-      <button
+      <Button
         type="button"
-        className="icon-btn h-6 w-6 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+        variant="ghost"
+        size="icon-sm"
+        className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
         aria-label="Remove from history"
         onClick={(e) => {
           e.stopPropagation();
@@ -731,7 +744,7 @@ function HistoryRow({ entry }: { entry: HistoryEntry }) {
         }}
       >
         <X size={13} />
-      </button>
+      </Button>
     </div>
   );
 }

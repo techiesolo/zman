@@ -12,6 +12,12 @@ import { methodColor, TabStrip, type TabOption } from "./ui/bits";
 import { KVTable } from "./ui/KVTable";
 import { Dropdown, type MenuEntry } from "./ui/Menu";
 import { VarInput } from "./ui/VarInput";
+import { Button } from "@/components/ui/button";
+import { Tip } from "@/components/ui/tip";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { OptionSelect } from "@/components/ui/OptionSelect";
+import { ButtonGroup } from "@/components/ui/button-group";
 
 type Section = "params" | "auth" | "headers" | "body";
 
@@ -37,8 +43,9 @@ function NameField({ tab, name }: { tab: Tab; name: string }) {
   };
 
   return (
-    <input
-      className="cell-input h-6 min-w-0 flex-1 rounded px-1 font-semibold hover:bg-hover focus:bg-hover"
+    <Input
+      variant="cell"
+      className="h-6 min-w-0 flex-1 rounded px-1 font-semibold hover:bg-accent"
       aria-label="Request name"
       value={value}
       spellCheck={false}
@@ -121,7 +128,7 @@ export function RequestEditor({ tabId }: { tabId: string }) {
     {
       label: "Save as…",
       icon: <SaveAll size={14} />,
-      onSelect: () => app.openDialog({ type: "saveAs", tabId, closeAfter: false }),
+      onSelect: () => app.openDialog({ type: "saveAs", tabId }),
     },
     {
       label: "Revert changes",
@@ -133,42 +140,38 @@ export function RequestEditor({ tabId }: { tabId: string }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-8 flex-none items-center gap-1 px-3 pt-1 text-xs text-muted">
+      <div className="flex h-8 flex-none items-center gap-1 px-3 pt-1 text-xs text-muted-foreground">
         {context ? (
           <>
             <span className="max-w-40 flex-none truncate">{context.collection.name}</span>
-            <span className="text-faint">/</span>
+            <span className="text-muted-foreground/70">/</span>
             {context.ancestors.map((folder) => (
               <span key={folder.id} className="flex min-w-0 flex-none items-center gap-1">
                 <span className="max-w-32 truncate">{folder.name}</span>
-                <span className="text-faint">/</span>
+                <span className="text-muted-foreground/70">/</span>
               </span>
             ))}
           </>
         ) : (
-          <span className="flex-none rounded bg-hover px-1.5 py-0.5 text-[11px]">Not saved</span>
+          <Badge variant="secondary" className="h-4.5 flex-none px-1.5 text-2xs">
+            Not saved
+          </Badge>
         )}
-        <span className="flex min-w-0 flex-1 text-[13px] text-fg">
+        <span className="flex min-w-0 flex-1 text-[13px] text-foreground">
           <NameField tab={tab} name={context?.name ?? tab.name} />
         </span>
       </div>
 
       <div className="flex flex-none items-center gap-2 px-3 py-2">
-        <div className="input flex min-w-0 flex-1 items-center p-0">
-          <select
-            aria-label="Method"
-            className="h-full flex-none rounded-l-md border-0 bg-transparent pr-1 pl-2 text-xs font-bold outline-none"
-            style={{ color: methodColor(draft.method) }}
+        <div className="flex h-7 min-w-0 flex-1 items-center rounded-lg border border-input transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30 [&_[data-slot=input]]:outline-none!">
+          <OptionSelect
+            ariaLabel="Method"
+            className="h-full flex-none rounded-r-none border-0 text-xs font-bold focus-visible:ring-0 dark:bg-transparent"
             value={draft.method}
-            onChange={(e) => update((d) => void (d.method = e.target.value))}
-          >
-            {methods.map((method) => (
-              <option key={method} value={method} style={{ color: methodColor(method) }}>
-                {method}
-              </option>
-            ))}
-          </select>
-          <span className="h-4 w-px flex-none bg-line" />
+            onChange={(method) => update((d) => void (d.method = method))}
+            options={methods.map((method) => ({ value: method, label: <span style={{ color: methodColor(method) }}>{method}</span> }))}
+          />
+          <span className="h-4 w-px flex-none bg-border" />
           <VarInput
             mono
             ariaLabel="Request URL"
@@ -183,52 +186,56 @@ export function RequestEditor({ tabId }: { tabId: string }) {
         </div>
 
         {sending ? (
-          <button type="button" className="btn w-24" onClick={() => app.cancel(tabId)}>
+          <Button type="button" variant="outline" className="w-24" onClick={() => app.cancel(tabId)}>
             <Square size={12} fill="currentColor" /> Cancel
-          </button>
+          </Button>
         ) : (
-          <button
-            type="button"
-            className="btn btn-primary w-24"
-            title="Send (Ctrl+Enter)"
-            disabled={draft.url.trim() === ""}
-            onClick={() => void app.send(tabId)}
-          >
-            <Send size={14} /> Send
-          </button>
+          <Tip label="Send (Ctrl+Enter)">
+            <Button
+              type="button"
+              className="w-24"
+              disabled={draft.url.trim() === ""}
+              onClick={() => void app.send(tabId)}
+            >
+              <Send size={14} /> Send
+            </Button>
+          </Tip>
         )}
 
-        <div className="flex flex-none">
-          <button
-            type="button"
-            className="btn rounded-r-none"
-            title="Save (Ctrl+S)"
-            disabled={tab.source !== null && !dirty}
-            onClick={() => app.saveTab(tabId)}
-          >
-            <Save size={14} /> Save
-          </button>
+        <ButtonGroup className="flex-none">
+          <Tip label="Save (Ctrl+S)">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={tab.source !== null && !dirty}
+              onClick={() => app.saveTab(tabId)}
+            >
+              <Save size={14} /> Save
+            </Button>
+          </Tip>
           <Dropdown entries={saveEntries} align="end">
-            <button type="button" className="btn -ml-px rounded-l-none px-1.5" aria-label="More save options">
+            <Button type="button" variant="outline" className="px-1.5" aria-label="More save options">
               <ChevronDown size={14} />
-            </button>
+            </Button>
           </Dropdown>
-        </div>
+        </ButtonGroup>
 
-        <button
-          type="button"
-          className="btn px-2"
-          title="Copy as cURL"
-          aria-label="Copy as cURL"
-          onClick={() => app.openDialog({ type: "code", tabId })}
-        >
-          <Code2 size={15} />
-        </button>
+        <Tip label="Copy as cURL">
+          <Button
+            type="button"
+            variant="outline"
+            className="px-2"
+            aria-label="Copy as cURL"
+            onClick={() => app.openDialog({ type: "code", tabId })}
+          >
+            <Code2 size={15} />
+          </Button>
+        </Tip>
       </div>
 
       <TabStrip label="Request sections" tabs={sections} active={section} onSelect={setSection}>
         {sending && (
-          <span className="flex items-center gap-1.5 text-xs text-muted">
+          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <Loader2 size={13} className="spin" /> Sending…
           </span>
         )}
@@ -251,7 +258,7 @@ export function RequestEditor({ tabId }: { tabId: string }) {
             />
             {draft.pathVars.length > 0 && (
               <div>
-                <div className="label">Path variables</div>
+                <div className="mb-1 block text-xs font-medium text-muted-foreground">Path variables</div>
                 <KVTable
                   ariaLabel="Path variables"
                   rows={draft.pathVars}
@@ -262,7 +269,7 @@ export function RequestEditor({ tabId }: { tabId: string }) {
                 />
               </div>
             )}
-            <p className="m-0 text-xs text-faint">
+            <p className="m-0 text-xs text-muted-foreground/70">
               Parameters stay in sync with the URL. Write <code className="font-mono">:name</code> in the path to add a path
               variable, and <code className="font-mono">{"{{name}}"}</code> anywhere to use a variable.
             </p>
@@ -289,7 +296,7 @@ export function RequestEditor({ tabId }: { tabId: string }) {
               make={(id) => ({ ...kv(), id })}
               keyLabel="Header"
             />
-            <p className="m-0 text-xs text-faint">
+            <p className="m-0 text-xs text-muted-foreground/70">
               <code className="font-mono">User-Agent</code>, <code className="font-mono">Accept</code>,{" "}
               <code className="font-mono">Content-Type</code> and <code className="font-mono">Authorization</code> are added
               automatically when you do not set them here.

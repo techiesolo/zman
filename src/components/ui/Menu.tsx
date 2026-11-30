@@ -1,6 +1,12 @@
-import * as ContextMenu from "@radix-ui/react-context-menu";
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import type { ReactNode } from "react";
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "./context-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "./dropdown-menu";
 
 export type MenuEntry =
   | "separator"
@@ -13,18 +19,12 @@ export type MenuEntry =
     };
 
 /** The same entries can back a right-click menu and a "more" button. */
-function entries(list: MenuEntry[], Item: typeof DropdownMenu.Item, Separator: typeof DropdownMenu.Separator) {
+function entries(list: MenuEntry[], Item: typeof DropdownMenuItem, Separator: typeof DropdownMenuSeparator) {
   return list.map((entry, index) =>
     entry === "separator" ? (
-      <Separator key={index} className="menu-separator" />
+      <Separator key={index} />
     ) : (
-      <Item
-        key={index}
-        className="menu-item"
-        data-danger={entry.danger ? "" : undefined}
-        disabled={entry.disabled}
-        onSelect={entry.onSelect}
-      >
+      <Item key={index} variant={entry.danger ? "destructive" : "default"} disabled={entry.disabled} onSelect={entry.onSelect}>
         {entry.icon && <span className="flex w-4 justify-center opacity-80">{entry.icon}</span>}
         {entry.label}
       </Item>
@@ -41,30 +41,22 @@ interface DropdownProps {
 
 export function Dropdown({ entries: list, align = "start", children }: DropdownProps) {
   return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger asChild>{children}</DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content className="menu" align={align} sideOffset={4} onCloseAutoFocus={(e) => e.preventDefault()}>
-          {entries(list, DropdownMenu.Item, DropdownMenu.Separator)}
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
+      <DropdownMenuContent className="w-auto min-w-44" align={align} sideOffset={4} onCloseAutoFocus={(e) => e.preventDefault()}>
+        {entries(list, DropdownMenuItem, DropdownMenuSeparator)}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
 export function WithContextMenu({ entries: list, children }: { entries: MenuEntry[]; children: ReactNode }) {
   return (
-    <ContextMenu.Root>
-      <ContextMenu.Trigger asChild>{children}</ContextMenu.Trigger>
-      <ContextMenu.Portal>
-        <ContextMenu.Content className="menu" onCloseAutoFocus={(e) => e.preventDefault()}>
-          {entries(
-            list,
-            ContextMenu.Item as typeof DropdownMenu.Item,
-            ContextMenu.Separator as typeof DropdownMenu.Separator,
-          )}
-        </ContextMenu.Content>
-      </ContextMenu.Portal>
-    </ContextMenu.Root>
+    <ContextMenu>
+      <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
+      <ContextMenuContent className="min-w-44" onCloseAutoFocus={(e) => e.preventDefault()}>
+        {entries(list, ContextMenuItem as typeof DropdownMenuItem, ContextMenuSeparator as typeof DropdownMenuSeparator)}
+      </ContextMenuContent>
+    </ContextMenu>
   );
 }

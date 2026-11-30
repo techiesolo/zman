@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { Backend } from "./index";
 
@@ -18,6 +19,7 @@ export const tauriBackend: Backend = {
   saveTextFile: (defaultName, contents) => invoke("export_save_file", { defaultName, contents }),
   saveResponseBody: (defaultName, body) => invoke("save_response_body", { defaultName, body }),
   appInfo: () => invoke("app_info"),
+  setZoom: (factor) => getCurrentWebview().setZoom(factor),
   onClose: (flush) => {
     // Tauri closes the window once this handler has settled.
     void getCurrentWindow().onCloseRequested(async () => {

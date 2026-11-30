@@ -1,38 +1,24 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { backend } from "../../backend";
+import { stepZoom, ZOOM_MAX, ZOOM_MIN } from "../../lib/zoom";
 import type { ProxySetting, Settings } from "../../model/types";
 import { useApp } from "../../store/app";
 import { copyText } from "../ui/bits";
 import { Modal } from "../ui/Modal";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { OptionSelect } from "@/components/ui/OptionSelect";
+import { Switch } from "@/components/ui/switch";
 
 function Row({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
-    <div className="flex items-start gap-4 border-b border-line py-3 last:border-b-0">
+    <div className="flex items-start gap-4 border-b border-border py-3 last:border-b-0">
       <div className="min-w-0 flex-1">
         <div className="font-medium">{title}</div>
-        {hint && <div className="mt-0.5 text-xs leading-relaxed text-muted">{hint}</div>}
+        {hint && <div className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{hint}</div>}
       </div>
       <div className="flex flex-none items-center">{children}</div>
     </div>
-  );
-}
-
-function Toggle({ checked, onChange, label }: { checked: boolean; onChange(checked: boolean): void; label: string }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      className={`relative h-5 w-9 rounded-full border-0 p-0 transition-colors ${checked ? "bg-accent" : "bg-active"}`}
-      onClick={() => onChange(!checked)}
-    >
-      <span
-        className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${
-          checked ? "translate-x-4" : ""
-        }`}
-      />
-    </button>
   );
 }
 
@@ -62,23 +48,58 @@ export function SettingsDialog() {
       onClose={app.closeDialog}
       width={600}
       footer={
-        <button type="button" className="btn btn-primary" onClick={app.closeDialog}>
+        <Button type="button" onClick={app.closeDialog}>
           Done
-        </button>
+        </Button>
       }
     >
       <div className="-my-3">
         <Row title="Theme">
-          <select className="input w-40" aria-label="Theme" value={settings.theme} onChange={(e) => set({ theme: e.target.value as Settings["theme"] })}>
-            <option value="system">Match system</option>
-            <option value="light">Light</option>
-            <option value="dark">Dark</option>
-          </select>
+          <OptionSelect<Settings["theme"]>
+            ariaLabel="Theme"
+            className="w-40"
+            value={settings.theme}
+            onChange={(theme) => set({ theme })}
+            options={[
+              { value: "system", label: "Match system" },
+              { value: "light", label: "Light" },
+              { value: "dark", label: "Dark" },
+            ]}
+          />
+        </Row>
+
+        <Row title="Zoom" hint="Ctrl/Cmd with + and − also zooms. Ctrl/Cmd+0 resets.">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-label="Zoom out"
+            disabled={settings.zoom <= ZOOM_MIN}
+            onClick={() => set({ zoom: stepZoom(settings.zoom, -1) })}
+          >
+            −
+          </Button>
+          <span className="w-14 text-center tabular-nums" aria-live="polite">
+            {Math.round(settings.zoom * 100)}%
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-label="Zoom in"
+            disabled={settings.zoom >= ZOOM_MAX}
+            onClick={() => set({ zoom: stepZoom(settings.zoom, 1) })}
+          >
+            +
+          </Button>
+          <Button type="button" variant="outline" size="sm" className="ml-2" disabled={settings.zoom === 1} onClick={() => set({ zoom: 1 })}>
+            Reset
+          </Button>
         </Row>
 
         <Row title="Request timeout" hint="Seconds to wait for a response. Leave empty to wait without a limit.">
-          <input
-            className="input w-24 text-right"
+          <Input
+            className="w-24 text-right"
             aria-label="Request timeout in seconds"
             inputMode="decimal"
             placeholder="No limit"
@@ -90,18 +111,18 @@ export function SettingsDialog() {
               set({ timeoutMs: text !== "" && Number.isFinite(seconds) && seconds > 0 ? Math.round(seconds * 1000) : 0 });
             }}
           />
-          <span className="ml-2 text-xs text-muted">s</span>
+          <span className="ml-2 text-xs text-muted-foreground">s</span>
         </Row>
 
         <Row title="Follow redirects" hint="Follow 3xx responses automatically, up to 10 in a row.">
-          <Toggle label="Follow redirects" checked={settings.followRedirects} onChange={(followRedirects) => set({ followRedirects })} />
+          <Switch aria-label="Follow redirects" checked={settings.followRedirects} onCheckedChange={(followRedirects) => set({ followRedirects })} />
         </Row>
 
         <Row
           title="Verify SSL certificates"
           hint="Turn off to talk to servers with self-signed or expired certificates. Leave on for anything you do not control."
         >
-          <Toggle label="Verify SSL certificates" checked={settings.verifySsl} onChange={(verifySsl) => set({ verifySsl })} />
+          <Switch aria-label="Verify SSL certificates" checked={settings.verifySsl} onCheckedChange={(verifySsl) => set({ verifySsl })} />
         </Row>
 
         <Row
@@ -115,22 +136,20 @@ export function SettingsDialog() {
           }
         >
           <div className="flex flex-col items-end gap-2">
-            <select
-              className="input w-40"
-              aria-label="Proxy"
+            <OptionSelect<ProxySetting["mode"]>
+              ariaLabel="Proxy"
+              className="w-40"
               value={settings.proxy.mode}
-              onChange={(e) => {
-                const mode = e.target.value as ProxySetting["mode"];
-                set({ proxy: mode === "custom" ? { mode, url: proxyUrl } : { mode } });
-              }}
-            >
-              <option value="system">System</option>
-              <option value="none">No proxy</option>
-              <option value="custom">Custom</option>
-            </select>
+              onChange={(mode) => set({ proxy: mode === "custom" ? { mode, url: proxyUrl } : { mode } })}
+              options={[
+                { value: "system", label: "System" },
+                { value: "none", label: "No proxy" },
+                { value: "custom", label: "Custom" },
+              ]}
+            />
             {settings.proxy.mode === "custom" && (
-              <input
-                className="input w-64 font-mono text-xs"
+              <Input
+                className="w-64 font-mono text-xs"
                 aria-label="Proxy URL"
                 placeholder="http://host:port"
                 spellCheck={false}
@@ -142,9 +161,9 @@ export function SettingsDialog() {
         </Row>
 
         <Row title="Cookies" hint="Cookies set by servers are kept in memory until the app is closed, and sent back to the same site.">
-          <button
+          <Button
             type="button"
-            className="btn"
+            variant="outline"
             onClick={async () => {
               try {
                 await backend.clearCookies();
@@ -155,7 +174,7 @@ export function SettingsDialog() {
             }}
           >
             Clear cookies
-          </button>
+          </Button>
         </Row>
 
         <Row
@@ -165,21 +184,22 @@ export function SettingsDialog() {
           <span />
         </Row>
         <div className="-mt-1 flex items-center gap-2 pb-3">
-          <code className="selectable min-w-0 flex-1 truncate rounded-md bg-panel px-2 py-1.5 font-mono text-xs" title={info?.dataDir}>
+          <code className="selectable min-w-0 flex-1 truncate rounded-md bg-muted px-2 py-1.5 font-mono text-xs" title={info?.dataDir}>
             {info?.dataDir ?? "…"}
           </code>
-          <button
+          <Button
             type="button"
-            className="btn btn-sm"
+            variant="outline"
+            size="sm"
             disabled={!info}
             onClick={async () => {
               if (info && (await copyText(info.dataDir))) app.toast("Copied the folder path.", "success");
             }}
           >
             Copy path
-          </button>
+          </Button>
         </div>
-        <div className="pb-3 text-xs text-faint">zman {info?.version ?? ""}</div>
+        <div className="pb-3 text-xs text-muted-foreground/70">zman {info?.version ?? ""}</div>
       </div>
     </Modal>
   );

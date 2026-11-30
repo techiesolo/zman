@@ -5,6 +5,8 @@ import { exportEnvironmentFile, exportGlobalsFile } from "../actions";
 import { KVTable } from "../ui/KVTable";
 import { Modal } from "../ui/Modal";
 import { VarsContext } from "../vars";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 type Target = { kind: "globals" } | { kind: "environment"; id: string };
 
@@ -26,36 +28,36 @@ export function VariablesDialog({ target }: { target: Target }) {
       tall
       footer={
         <>
-          <button
+          <Button
             type="button"
-            className="btn mr-auto"
+            variant="outline"
+            className="mr-auto"
             onClick={() => void (environment ? exportEnvironmentFile(environment) : exportGlobalsFile(globals))}
           >
             <Download size={14} /> Export
-          </button>
+          </Button>
           {environment && !active && (
-            <button type="button" className="btn" onClick={() => app.setActiveEnv(environment.id)}>
+            <Button type="button" variant="outline" onClick={() => app.setActiveEnv(environment.id)}>
               Set as active
-            </button>
+            </Button>
           )}
-          <button type="button" className="btn btn-primary" onClick={app.closeDialog}>
+          <Button type="button" onClick={app.closeDialog}>
             Done
-          </button>
+          </Button>
         </>
       }
     >
       <div className="flex flex-col gap-3">
         {environment ? (
           <label>
-            <span className="label">Name</span>
-            <input
-              className="input"
+            <span className="mb-1 block text-xs font-medium text-muted-foreground">Name</span>
+            <Input
               value={environment.name}
               onChange={(e) => app.updateEnvironment(environment.id, (env) => void (env.name = e.target.value))}
             />
           </label>
         ) : (
-          <p className="m-0 text-xs leading-relaxed text-muted">
+          <p className="m-0 text-xs leading-relaxed text-muted-foreground">
             Globals are available in every request. A collection variable or the active environment overrides a global
             with the same name.
           </p>
@@ -73,7 +75,7 @@ export function VariablesDialog({ target }: { target: Target }) {
             variablesInKey={false}
           />
         </VarsContext.Provider>
-        <p className="m-0 text-xs leading-relaxed text-faint">
+        <p className="m-0 text-xs leading-relaxed text-muted-foreground/70">
           Use a variable as <code className="font-mono">{"{{name}}"}</code> in URLs, headers, bodies and authorization.
           Unchecked rows are ignored. Values are stored as plain text on this computer.
         </p>

@@ -170,6 +170,7 @@ export interface Settings {
   verifySsl: boolean;
   proxy: ProxySetting;
   theme: "system" | "light" | "dark";
+  zoom: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -178,6 +179,7 @@ export const DEFAULT_SETTINGS: Settings = {
   verifySsl: true,
   proxy: { mode: "system" },
   theme: "system",
+  zoom: 1,
 };
 
 export const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"] as const;

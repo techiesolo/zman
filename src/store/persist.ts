@@ -1,6 +1,8 @@
 import type { StoreApi } from "zustand";
 import { backend, type StoreKind } from "../backend";
+import { clampKvKey, KV_KEY_DEFAULT } from "../lib/layout";
 import { findRequest } from "../lib/tree";
+import { clampZoom } from "../lib/zoom";
 import { emptyRequest, newId } from "../model/factory";
 import {
   DEFAULT_SETTINGS,
@@ -187,15 +189,18 @@ export async function loadAll(): Promise<{ state: Loaded; problems: string[] }> 
     tabs.push(tab);
   }
 
-  const layout = { sidebar: 300, response: 0.45 };
+  const layout = { sidebar: 300, response: 0.45, kvKey: KV_KEY_DEFAULT };
   if (isObj(saved.layout)) {
     if (typeof saved.layout.sidebar === "number") layout.sidebar = saved.layout.sidebar;
     if (typeof saved.layout.response === "number") layout.response = saved.layout.response;
+    layout.kvKey = clampKvKey(saved.layout.kvKey);
   }
   const expanded: Record<string, boolean> = {};
   if (isObj(saved.expanded)) for (const id of Object.keys(saved.expanded)) expanded[id] = true;
 
   const views: SidebarView[] = ["collections", "environments", "history"];
+  const settings: Settings = { ...DEFAULT_SETTINGS, ...(isObj(saved.settings) ? (saved.settings as Partial<Settings>) : {}) };
+  settings.zoom = clampZoom(settings.zoom);
   const history = Array.isArray(historyDoc?.entries)
     ? (historyDoc.entries as HistoryEntry[]).filter((e) => isObj(e) && isObj(e.request)).slice(0, HISTORY_LIMIT)
     : [];
@@ -207,7 +212,7 @@ export async function loadAll(): Promise<{ state: Loaded; problems: string[] }> 
       environments,
       globals: isRows(globalsDoc?.variables) ? globalsDoc.variables : [],
       history,
-      settings: { ...DEFAULT_SETTINGS, ...(isObj(saved.settings) ? (saved.settings as Partial<Settings>) : {}) },
+      settings,
       tabs,
       activeTabId: tabs.some((t) => t.id === saved.activeTabId) ? saved.activeTabId! : (tabs[0]?.id ?? null),
       activeEnvId: environments.some((e) => e.id === saved.activeEnvId) ? saved.activeEnvId! : null,
