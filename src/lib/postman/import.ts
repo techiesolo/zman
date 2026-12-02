@@ -1,4 +1,4 @@
-import { emptyBody, formPart, kv, newId } from "../../model/factory";
+import { emptyBody, emptyScripts, formPart, kv, newId } from "../../model/factory";
 import type {
   Auth,
   Body,
@@ -11,8 +11,10 @@ import type {
   RawLanguage,
   RequestDef,
   RequestItem,
+  Scripts,
 } from "../../model/types";
 import { parseQuery, splitUrl, syncPathVars } from "../url";
+import { liftScripts } from "./scripts";
 
 export class ImportError extends Error {}
 
@@ -135,16 +137,19 @@ function importCollection(data: Obj): CollectionImport {
     auth: rootAuth.type === "inherit" ? { type: "none" } : rootAuth,
     variables: kvRows(data.variable),
     items: convertItems(data.item, tally),
+    trusted: false,
+    format: 2,
   };
   const desc = description(info.description);
   if (desc) collection.description = desc;
-  const passthrough = passthroughOf(data, tally);
+  const { passthrough, scripts } = passthroughOf(data, tally);
   if (passthrough) collection.postman = passthrough;
+  if (scripts) collection.scripts = scripts;
 
   const warnings: string[] = [];
   if (tally.scripted > 0) {
     warnings.push(
-      `${plural(tally.scripted, "item has", "items have")} pre-request or test scripts. zman does not run scripts; they are kept and written back on export.`,
+      `${plural(tally.scripted, "item has", "items have")} pre-request or test scripts. Scripts run only after you trust the collection.`,
     );
   }
   if (tally.unsupportedAuth.size > 0) {
@@ -170,27 +175,17 @@ function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
-function hasScript(event: unknown): boolean {
-  return arr(event).some((e) => {
-    if (!isObj(e) || !isObj(e.script)) return false;
-    const exec = e.script.exec;
-    const source = Array.isArray(exec) ? exec.join("\n") : str(exec);
-    return source.trim() !== "";
-  });
-}
-
-function passthroughOf(raw: Obj, tally: Tally): PostmanPassthrough | undefined {
+function passthroughOf(raw: Obj, tally: Tally): { passthrough: PostmanPassthrough | undefined; scripts: Scripts | undefined } {
   const out: PostmanPassthrough = {};
-  if (Array.isArray(raw.event) && raw.event.length > 0) {
-    out.event = raw.event;
-    if (hasScript(raw.event)) tally.scripted++;
-  }
+  const { scripts, rest } = liftScripts(raw.event);
+  if (rest) out.event = rest;
+  if (scripts) tally.scripted++;
   if (Array.isArray(raw.response) && raw.response.length > 0) {
     out.response = raw.response;
     tally.examples += raw.response.length;
   }
   if (isObj(raw.protocolProfileBehavior)) out.protocolProfileBehavior = raw.protocolProfileBehavior;
-  return Object.keys(out).length > 0 ? out : undefined;
+  return { passthrough: Object.keys(out).length > 0 ? out : undefined, scripts };
 }
 
 function convertItems(raw: unknown, tally: Tally): Item[] {
@@ -209,8 +204,9 @@ function convertItems(raw: unknown, tally: Tally): Item[] {
       };
       const desc = description(entry.description);
       if (desc) folder.description = desc;
-      const passthrough = passthroughOf(entry, tally);
+      const { passthrough, scripts } = passthroughOf(entry, tally);
       if (passthrough) folder.postman = passthrough;
+      if (scripts) folder.scripts = scripts;
       items.push(folder);
     } else if (entry.request !== undefined) {
       tally.requests++;
@@ -223,8 +219,9 @@ function convertItems(raw: unknown, tally: Tally): Item[] {
       };
       const text = desc ?? description(entry.description);
       if (text) item.description = text;
-      const passthrough = passthroughOf(entry, tally);
+      const { passthrough, scripts } = passthroughOf(entry, tally);
       if (passthrough) item.postman = passthrough;
+      if (scripts) request.scripts = scripts;
       items.push(item);
     }
   }
@@ -246,6 +243,7 @@ function convertRequest(raw: unknown, tally: Tally): { request: RequestDef; desc
     headers,
     body: convertBody(r.body, headers, tally),
     auth: convertAuth(r.auth, tally),
+    scripts: emptyScripts(),
   };
   const desc = description(r.description);
   return desc ? { request, desc } : { request };

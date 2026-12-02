@@ -4,6 +4,7 @@ import { backend } from "../../backend";
 import { CurlParseError, looksLikeCurl, parseCurl } from "../../lib/curl/parse";
 import { ImportError, importPostmanJson } from "../../lib/postman/import";
 import type { KV } from "../../model/types";
+import { scanCollection } from "../../script/scan";
 import { useApp } from "../../store/app";
 import { Modal } from "../ui/Modal";
 import { Button } from "@/components/ui/button";
@@ -47,12 +48,17 @@ function importOne(source: string, text: string): Outcome {
     const result = importPostmanJson(text);
     if (result.kind === "collection") {
       app.addCollection(result.collection);
+      const unsupported = scanCollection(result.collection);
+      const scriptWarning =
+        unsupported.length > 0
+          ? [`Scripts use ${unsupported.join(", ")}, which zman does not support. Those scripts stop with an error at that point.`]
+          : [];
       return {
         ...base,
         ok: true,
         title: result.collection.name,
         detail: `Collection with ${plural(result.stats.requests, "request")} in ${plural(result.stats.folders, "folder")}.`,
-        warnings: result.warnings,
+        warnings: [...result.warnings, ...scriptWarning],
       };
     }
     const count = plural(result.environment.variables.length, "variable");

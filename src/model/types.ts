@@ -39,6 +39,11 @@ export type Auth =
   /** An auth type zman cannot apply. Kept verbatim so export does not lose it. */
   | { type: "unsupported"; postmanType: string; raw: unknown };
 
+export interface Scripts {
+  pre: string;
+  post: string;
+}
+
 export interface RequestDef {
   method: string;
   /** Raw URL as typed, including the query string of all enabled params. */
@@ -50,6 +55,7 @@ export interface RequestDef {
   headers: KV[];
   body: Body;
   auth: Auth;
+  scripts: Scripts;
 }
 
 /** Postman data zman does not interpret but writes back on export. */
@@ -75,6 +81,7 @@ export interface FolderItem {
   description?: string;
   auth: Auth;
   items: Item[];
+  scripts?: Scripts;
   postman?: PostmanPassthrough;
 }
 
@@ -88,7 +95,17 @@ export interface Collection {
   auth: Auth;
   variables: KV[];
   items: Item[];
+  scripts?: Scripts;
+  trusted?: boolean;
+  format?: 2;
   postman?: PostmanPassthrough;
+}
+
+export type LocalScope = "globals" | `collection:${string}` | `environment:${string}`;
+
+export interface LocalValues {
+  version: 1;
+  values: Partial<Record<LocalScope, Record<string, string>>>;
 }
 
 export interface Environment {
@@ -160,6 +177,7 @@ export interface HistoryEntry {
   timeMs?: number;
   sizeBytes?: number;
   error?: string;
+  tests?: { passed: number; failed: number };
   /** The saved request this was sent from, if it was saved at the time. */
   source?: { collectionId: string; requestId: string };
 }

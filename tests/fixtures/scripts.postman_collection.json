@@ -1,0 +1,129 @@
+{
+	"info": {
+		"_postman_id": "0b7c1a64-5d0e-4c55-9d7d-3f6b0b2a9c11",
+		"name": "Scripted API",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "Users",
+			"event": [
+				{
+					"listen": "prerequest",
+					"script": {
+						"type": "text/javascript",
+						"exec": "pm.request.headers.upsert({ key: 'X-Folder', value: 'users' });"
+					}
+				}
+			],
+			"item": [
+				{
+					"name": "Create user",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 201\", function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"const user = pm.response.json();",
+									"pm.collectionVariables.set(\"userId\", user.id);"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"tests[\"Has an id\"] = responseBody.has(\"id\");"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\"name\": \"Ada\"}",
+							"options": { "raw": { "language": "json" } }
+						},
+						"url": "{{baseUrl}}/users"
+					},
+					"response": []
+				},
+				{
+					"name": "Get user",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"var CryptoJS = require('crypto-js');",
+									"var signature = CryptoJS.HmacSHA256(pm.request.url.toString(), pm.environment.get('secret')).toString();",
+									"pm.request.headers.add({ key: 'X-Signature', value: signature });"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Has the user\", function () {",
+									"    pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get(\"userId\"));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": "{{baseUrl}}/users/{{userId}}"
+					},
+					"response": []
+				}
+			]
+		}
+	],
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					"pm.variables.set(\"requestedAt\", Date.now());"
+				]
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					"pm.test(\"Responds quickly\", function () {",
+					"    pm.expect(pm.response.responseTime).to.be.below(2000);",
+					"});"
+				]
+			}
+		},
+		{
+			"listen": "beforeSend",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					"// a future Postman hook zman does not know"
+				]
+			}
+		}
+	],
+	"variable": [
+		{ "key": "baseUrl", "value": "https://api.example.com" },
+		{ "key": "userId", "value": "" }
+	]
+}

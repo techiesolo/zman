@@ -1,4 +1,4 @@
-import { AlertTriangle, Copy, Download, FileQuestion, Loader2, SendHorizontal, WrapText, XCircle } from "lucide-react";
+import { AlertTriangle, Copy, Download, FileQuestion, Loader2, SendHorizontal, ShieldAlert, WrapText, XCircle } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { backend } from "../backend";
 import {
@@ -13,6 +13,7 @@ import {
 } from "../lib/format";
 import type { HttpError, HttpResponseData } from "../model/types";
 import { IDLE, useApp } from "../store/app";
+import { ConsoleList, TestResultsList, testsLabel, type ScriptOutputView } from "./ScriptResults";
 import { copyText, TabStrip, type TabOption } from "./ui/bits";
 import { CodeEditor, type CodeLanguage } from "./ui/CodeEditor";
 import { Button } from "@/components/ui/button";
@@ -21,7 +22,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 
-type Section = "body" | "headers" | "cookies";
+type Section = "body" | "headers" | "cookies" | "tests" | "console";
 type BodyView = "pretty" | "raw" | "preview";
 
 const STATUS_COLOR: Record<ReturnType<typeof statusClass>, string> = {
@@ -93,11 +94,39 @@ function Centered({ children }: { children: ReactNode }) {
 
 export function ResponseViewer({ tabId }: { tabId: string }) {
   const runtime = useApp((s) => s.runtime[tabId] ?? IDLE);
+  const collectionId = useApp((s) => s.tabs.find((t) => t.id === tabId)?.source?.collectionId);
   const app = useApp.getState();
-  const { response, error, sending, warnings } = runtime;
+  const { response, error, sending, warnings, tests, logs, scriptErrors, scriptsSkipped } = runtime;
+  const scripts = useMemo<ScriptOutputView>(() => ({ tests, logs, scriptErrors }), [tests, logs, scriptErrors]);
+  const hasScriptOutput = logs.length > 0 || scriptErrors.length > 0;
 
   return (
     <div className="flex h-full min-h-0 flex-col border-t border-border">
+      {!sending && scriptsSkipped && (
+        <div className="flex flex-none items-center gap-2 border-b border-border bg-warn-soft px-3 py-1.5 text-xs">
+          <ShieldAlert size={14} className="flex-none text-warn" />
+          <span className="min-w-0 flex-1">Scripts did not run: this collection is not trusted.</span>
+          {collectionId && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => app.openDialog({ type: "collection", collectionId, folderId: null })}
+            >
+              Collection settings
+            </Button>
+          )}
+        </div>
+      )}
+      {!sending && scriptErrors.length > 0 && (
+        <div className="flex flex-none items-start gap-2 border-b border-border bg-warn-soft px-3 py-1.5 text-xs">
+          <XCircle size={14} className="mt-px flex-none text-destructive" />
+          <div className="selectable min-w-0 flex-1">
+            {scriptErrors.length === 1 ? "A script failed" : `${scriptErrors.length} scripts failed`}: {scriptErrors[0]!.script} —{" "}
+            {scriptErrors[0]!.message}
+          </div>
+        </div>
+      )}
       {warnings.length > 0 && (
         <div className="flex flex-none items-start gap-2 border-b border-border bg-warn-soft px-3 py-1.5 text-xs">
           <AlertTriangle size={14} className="mt-px flex-none text-warn" />
@@ -141,9 +170,14 @@ export function ResponseViewer({ tabId }: { tabId: string }) {
                 You are running in a browser, where requests are limited by CORS. The desktop app does not have this limit.
               </div>
             )}
+            {hasScriptOutput && (
+              <div className="mt-3 max-h-48 w-full max-w-2xl overflow-auto rounded-md border border-border p-2 text-left">
+                <ConsoleList logs={logs} scriptErrors={scriptErrors} />
+              </div>
+            )}
           </Centered>
         ) : response ? (
-          <ResponseContent response={response} />
+          <ResponseContent response={response} scripts={scripts} />
         ) : (
           <Centered>
             <SendHorizontal size={26} className="text-muted-foreground/70" />
@@ -162,7 +196,7 @@ export function ResponseViewer({ tabId }: { tabId: string }) {
   );
 }
 
-function ResponseContent({ response }: { response: HttpResponseData }) {
+export function ResponseContent({ response, scripts }: { response: HttpResponseData; scripts: ScriptOutputView }) {
   const toast = useApp((s) => s.toast);
   const [section, setSection] = useState<Section>("body");
   const [view, setView] = useState<BodyView>("pretty");
@@ -183,6 +217,8 @@ function ResponseContent({ response }: { response: HttpResponseData }) {
     { id: "body", label: "Body" },
     { id: "headers", label: "Headers", badge: response.headers.length },
     { id: "cookies", label: "Cookies", badge: cookies.length },
+    { id: "tests", label: testsLabel(scripts.tests), badge: scripts.tests.some((t) => !t.passed) },
+    { id: "console", label: "Console", badge: scripts.logs.length + scripts.scriptErrors.length },
   ];
 
   const save = async () => {
@@ -322,6 +358,18 @@ function ResponseContent({ response }: { response: HttpResponseData }) {
               ))}
             </TableBody>
           </Table>
+        </div>
+      )}
+
+      {section === "tests" && (
+        <div className="min-h-0 flex-1 overflow-auto p-3">
+          <TestResultsList tests={scripts.tests} />
+        </div>
+      )}
+
+      {section === "console" && (
+        <div className="min-h-0 flex-1 overflow-auto p-3">
+          <ConsoleList logs={scripts.logs} scriptErrors={scripts.scriptErrors} />
         </div>
       )}
 

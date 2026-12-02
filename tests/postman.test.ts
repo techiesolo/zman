@@ -115,7 +115,14 @@ describe("Postman v2.1 import", () => {
 
   it("keeps what it cannot interpret and says so", () => {
     const login = byName(folder(collection.items, "Auth").items, "Login") as RequestItem;
-    expect(login.postman?.event).toBeDefined();
+    expect(login.request.scripts).toEqual({
+      pre: "",
+      post: 'const json = pm.response.json();\npm.environment.set("token", json.token);',
+    });
+    expect(login.postman?.event).toBeUndefined();
+    expect(collection.scripts).toBeUndefined();
+    expect(collection.postman?.event).toBeUndefined();
+    expect(collection.trusted).toBe(false);
     expect(login.postman?.response).toHaveLength(1);
     expect(login.description).toBe("Returns a JWT.");
 

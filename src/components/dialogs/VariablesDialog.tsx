@@ -1,4 +1,5 @@
 import { Download } from "lucide-react";
+import { environmentScope, GLOBALS_SCOPE } from "../../lib/localValues";
 import { kv } from "../../model/factory";
 import { useApp } from "../../store/app";
 import { exportEnvironmentFile, exportGlobalsFile } from "../actions";
@@ -16,6 +17,8 @@ export function VariablesDialog({ target }: { target: Target }) {
   const globals = useApp((s) => s.globals);
   const environment = useApp((s) => (target.kind === "environment" ? s.environments.find((e) => e.id === target.id) : undefined));
   const active = useApp((s) => target.kind === "environment" && s.activeEnvId === target.id);
+  const scope = target.kind === "environment" ? environmentScope(target.id) : GLOBALS_SCOPE;
+  const current = useApp((s) => s.local.values[scope]);
 
   if (target.kind === "environment" && !environment) return null;
   const rows = environment ? environment.variables : globals;
@@ -72,12 +75,15 @@ export function VariablesDialog({ target }: { target: Target }) {
             }
             make={(id) => ({ ...kv(), id })}
             keyLabel="Variable"
+            valueLabel="Shared value"
             variablesInKey={false}
+            current={{ values: current, onChange: (id, value) => app.setLocalValue(scope, id, value) }}
           />
         </VarsContext.Provider>
         <p className="m-0 text-xs leading-relaxed text-muted-foreground/70">
           Use a variable as <code className="font-mono">{"{{name}}"}</code> in URLs, headers, bodies and authorization.
-          Unchecked rows are ignored. Values are stored as plain text on this computer.
+          Unchecked rows are ignored. A current value replaces the shared value on this computer only and is never
+          exported. Values are stored as plain text on this computer.
         </p>
       </div>
     </Modal>

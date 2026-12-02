@@ -1,11 +1,12 @@
 import { create } from "zustand";
 import { immer } from "zustand/middleware/immer";
 import { backend } from "../backend";
-import { buildRequest, effectiveAuth } from "../lib/buildRequest";
+import { buildRequest, effectiveAuth, type BuildResult } from "../lib/buildRequest";
 import { KV_KEY_DEFAULT } from "../lib/layout";
 import { childrenOf, cloneCollection, cloneItem, containsId, findRequest, locate, walk } from "../lib/tree";
-import { buildVarMap } from "../lib/variables";
-import { emptyRequest, newCollection, newEnvironment, newFolder, newId, newRequestItem } from "../model/factory";
+import { collectionScope, emptyLocalValues, environmentScope, GLOBALS_SCOPE, varsFor } from "../lib/localValues";
+import type { VarMap } from "../lib/variables";
+import { emptyRequest, hasScripts, kv, newCollection, newEnvironment, newFolder, newId, newRequestItem } from "../model/factory";
 import {
   DEFAULT_SETTINGS,
   type Collection,
@@ -16,9 +17,25 @@ import {
   type HttpResponseData,
   type Item,
   type KV,
+  type LocalScope,
+  type LocalValues,
   type RequestDef,
   type Settings,
 } from "../model/types";
+import {
+  applyRequestEdits,
+  collectScripts,
+  draftToScriptRequest,
+  isChainEmpty,
+  scriptScopes,
+  specToScriptRequest,
+  toScriptResponse,
+  type ScriptChain,
+} from "../script/chain";
+import type { LogLine, ScriptError } from "../script/engine";
+import { scriptEngine } from "../script/executor";
+import { runScriptChain } from "../script/run";
+import type { ScriptInput, ScriptRunResult, TestResult, VarOp, VarScopeName } from "../script/types";
 import { loadAll, startPersistence } from "./persist";
 
 export const HISTORY_LIMIT = 500;
@@ -37,6 +54,7 @@ export interface Tab {
   draft: RequestDef;
   /** Whether a scratch tab has been edited. */
   touched: boolean;
+  untrustedScripts?: boolean;
 }
 
 /** Per-tab state that is not worth keeping across restarts. */
@@ -46,9 +64,25 @@ export interface TabRuntime {
   response: HttpResponseData | null;
   error: HttpError | null;
   warnings: string[];
+  tests: TestResult[];
+  logs: LogLine[];
+  scriptErrors: ScriptError[];
+  scriptsSkipped: boolean;
 }
 
-export const IDLE: TabRuntime = { sending: false, sendId: null, response: null, error: null, warnings: [] };
+export const IDLE: TabRuntime = {
+  sending: false,
+  sendId: null,
+  response: null,
+  error: null,
+  warnings: [],
+  tests: [],
+  logs: [],
+  scriptErrors: [],
+  scriptsSkipped: false,
+};
+
+export type TrustChoice = "trust" | "skip";
 
 export type DialogState =
   | { type: "import" }
@@ -57,6 +91,8 @@ export type DialogState =
   | { type: "code"; tabId: string }
   | { type: "variables"; target: { kind: "globals" } | { kind: "environment"; id: string } }
   | { type: "collection"; collectionId: string; folderId: string | null }
+  | { type: "trustScripts"; key: string; collectionId: string | null; sources: string[] }
+  | { type: "runner"; collectionId: string; folderId: string | null }
   | {
       type: "confirm";
       title: string;
@@ -83,6 +119,7 @@ export interface AppState {
   collections: Collection[];
   environments: Environment[];
   globals: KV[];
+  local: LocalValues;
   history: HistoryEntry[];
   settings: Settings;
   tabs: Tab[];
@@ -123,6 +160,8 @@ export interface AppState {
   deleteEnvironment(id: string): void;
   setActiveEnv(id: string | null): void;
   setGlobals(rows: KV[]): void;
+  setLocalValue(scope: LocalScope, variableId: string, value: string | undefined): void;
+  applyVarOps(collectionId: string | undefined, environmentId: string | null, ops: VarOp[]): void;
 
   newTab(request?: RequestDef, name?: string): string;
   openRequest(collectionId: string, requestId: string): void;
@@ -139,6 +178,7 @@ export interface AppState {
 
   send(tabId: string): Promise<void>;
   cancel(tabId: string): void;
+  recordHistory(entry: HistoryEntry): void;
   deleteHistory(id: string): void;
   clearHistory(): void;
 }
@@ -165,6 +205,7 @@ function detachTabs(state: AppState, collectionId: string, ids: Set<string> | "a
     if (ids !== "all" && !ids.has(tab.source.requestId)) continue;
     const collection = state.collections.find((c) => c.id === collectionId);
     tab.name = findRequest(collection, tab.source.requestId)?.name ?? tab.name;
+    if (collection?.trusted !== true && hasScripts(tab.draft.scripts)) tab.untrustedScripts = true;
     tab.source = null;
     tab.touched = true;
   }
@@ -180,6 +221,7 @@ export const useApp = create<AppState>()(
     collections: [],
     environments: [],
     globals: [],
+    local: emptyLocalValues(),
     history: [],
     settings: DEFAULT_SETTINGS,
     tabs: [],
@@ -219,11 +261,13 @@ export const useApp = create<AppState>()(
       });
     },
     openDialog(dialog) {
+      settleTrustDialog(get().dialog);
       set((s) => {
         s.dialog = dialog;
       });
     },
     closeDialog() {
+      settleTrustDialog(get().dialog);
       set((s) => {
         s.dialog = null;
       });
@@ -281,6 +325,7 @@ export const useApp = create<AppState>()(
         detachTabs(s, id, "all");
         s.collections = s.collections.filter((c) => c.id !== id);
         delete s.expanded[id];
+        delete s.local.values[collectionScope(id)];
       });
     },
     addFolder(collectionId, parentId) {
@@ -394,6 +439,7 @@ export const useApp = create<AppState>()(
       set((s) => {
         s.environments = s.environments.filter((e) => e.id !== id);
         if (s.activeEnvId === id) s.activeEnvId = null;
+        delete s.local.values[environmentScope(id)];
       });
     },
     setActiveEnv(id) {
@@ -404,6 +450,49 @@ export const useApp = create<AppState>()(
     setGlobals(rows) {
       set((s) => {
         s.globals = rows;
+      });
+    },
+    setLocalValue(scope, variableId, value) {
+      set((s) => {
+        const entries = s.local.values[scope] ?? {};
+        if (value === undefined) delete entries[variableId];
+        else entries[variableId] = value;
+        if (Object.keys(entries).length > 0) s.local.values[scope] = entries;
+        else delete s.local.values[scope];
+      });
+    },
+    applyVarOps(collectionId, environmentId, ops) {
+      if (ops.length === 0) return;
+      set((s) => {
+        const collection = collectionId ? s.collections.find((c) => c.id === collectionId) : undefined;
+        const environment = environmentId ? s.environments.find((e) => e.id === environmentId) : undefined;
+        const target = (name: VarScopeName): { rows: KV[]; scope: LocalScope } | null => {
+          if (name === "globals") return { rows: s.globals, scope: GLOBALS_SCOPE };
+          if (name === "collection") return collection ? { rows: collection.variables, scope: collectionScope(collection.id) } : null;
+          return environment ? { rows: environment.variables, scope: environmentScope(environment.id) } : null;
+        };
+        for (const op of ops) {
+          const found = target(op.scope);
+          if (!found) continue;
+          if (op.op === "clear") {
+            delete s.local.values[found.scope];
+            continue;
+          }
+          const matching = found.rows.filter((row) => row.enabled && row.key === op.key);
+          const entries = s.local.values[found.scope] ?? {};
+          if (op.op === "unset") {
+            for (const row of matching) delete entries[row.id];
+          } else {
+            let row = matching.at(-1);
+            if (!row) {
+              row = kv(op.key, "");
+              found.rows.push(row);
+            }
+            entries[row.id] = op.value;
+          }
+          if (Object.keys(entries).length > 0) s.local.values[found.scope] = entries;
+          else delete s.local.values[found.scope];
+        }
       });
     },
 
@@ -459,6 +548,7 @@ export const useApp = create<AppState>()(
         source: saved ? { ...entry.source! } : null,
         draft: structuredClone(entry.request),
         touched: !saved,
+        ...(!saved && hasScripts(entry.request.scripts) ? { untrustedScripts: true } : {}),
       };
       set((s) => {
         const open = saved
@@ -562,60 +652,75 @@ export const useApp = create<AppState>()(
       if (!tab || state.runtime[tabId]?.sending) return;
 
       const context = tabContext(state, tab);
-      const environment = state.environments.find((e) => e.id === state.activeEnvId);
-      const vars = buildVarMap(state.globals, context?.collection.variables, environment?.variables);
-      const { auth } = effectiveAuth(tab.draft.auth, context?.ancestors ?? [], context?.collection);
-
+      const draft = structuredClone(tab.draft);
+      const name = tabTitle(state, tab);
+      const sendId = newId();
       const setRuntime = (patch: Partial<TabRuntime>) =>
         set((s) => {
           if (s.tabs.some((t) => t.id === tabId)) s.runtime[tabId] = { ...(s.runtime[tabId] ?? IDLE), ...patch };
         });
-
-      let built: ReturnType<typeof buildRequest>;
-      try {
-        built = buildRequest({ request: tab.draft, auth, vars, settings: state.settings });
-      } catch (error) {
-        setRuntime({
-          ...IDLE,
-          error: { kind: "invalidRequest", message: error instanceof Error ? error.message : String(error) },
-        });
-        return;
-      }
-
-      const sendId = newId();
-      setRuntime({ sending: true, sendId, error: null, warnings: built.warnings });
-
-      const entry: HistoryEntry = {
-        id: newId(),
-        at: new Date().toISOString(),
-        name: tabTitle(state, tab),
-        request: structuredClone(tab.draft),
-        resolvedUrl: built.spec.url,
-        ...(tab.source ? { source: { ...tab.source } } : {}),
-      };
-      const record = (result: Partial<HistoryEntry>) =>
-        set((s) => {
-          s.history.unshift({ ...entry, ...result });
-          if (s.history.length > HISTORY_LIMIT) s.history.length = HISTORY_LIMIT;
-        });
-      // The tab may have been closed, or the request superseded, meanwhile.
       const current = () => get().runtime[tabId]?.sendId === sendId;
 
-      try {
-        const response = await backend.send(sendId, built.spec);
+      setRuntime({ sending: true, sendId, error: null, warnings: [], tests: [], logs: [], scriptErrors: [], scriptsSkipped: false });
+
+      const chain = collectScripts(context?.collection, context?.ancestors ?? [], draft, name);
+      const untrusted = context ? context.collection.trusted !== true : tab.untrustedScripts === true;
+      let runScripts = true;
+      if (untrusted && !isChainEmpty(chain)) {
+        const choice = await askTrust(context?.collection.id ?? null, chainSources(chain));
+        if (choice === "trust" && context) get().updateCollection(context.collection.id, (c) => void (c.trusted = true));
+        if (choice === "trust" && !context) {
+          set((s) => {
+            const target = s.tabs.find((t) => t.id === tabId);
+            if (target) delete target.untrustedScripts;
+          });
+        }
         if (!current()) return;
-        setRuntime({ sending: false, sendId: null, response, error: null });
-        record({ status: response.status, timeMs: response.timeMs, sizeBytes: response.sizeBytes });
-      } catch (raw) {
-        if (!current()) return;
-        const error = toHttpError(raw);
-        setRuntime({ sending: false, sendId: null, response: null, error });
-        if (error.kind !== "cancelled") record({ error: error.message });
+        runScripts = choice === "trust";
       }
+
+      const result = await executeRequest(
+        {
+          collection: context?.collection,
+          ancestors: context?.ancestors ?? [],
+          request: draft,
+          requestName: name,
+          requestId: tab.source?.requestId ?? tab.id,
+          sendId,
+          chain: runScripts ? chain : { pre: [], post: [] },
+        },
+        current,
+      );
+      if (!result || !current()) return;
+
+      const scriptState = {
+        tests: result.tests,
+        logs: result.logs,
+        scriptErrors: result.scriptErrors,
+        scriptsSkipped: !runScripts,
+      };
+      if (!result.built) {
+        setRuntime({ ...scriptState, sending: false, sendId: null, response: null, error: result.error });
+        return;
+      }
+      setRuntime({ ...scriptState, sending: false, sendId: null, response: result.response, error: result.error, warnings: result.built.warnings });
+      const entry = historyEntryFor(name, draft, tab.source, result);
+      if (entry) get().recordHistory(entry);
     },
     cancel(tabId) {
       const running = get().runtime[tabId];
-      if (running?.sending && running.sendId) void backend.cancel(running.sendId);
+      if (!running?.sending || !running.sendId) return;
+      void backend.cancel(running.sendId);
+      set((s) => {
+        const runtime = s.runtime[tabId];
+        if (runtime) Object.assign(runtime, { sending: false, sendId: null, error: { kind: "cancelled", message: "Request cancelled" } });
+      });
+    },
+    recordHistory(entry) {
+      set((s) => {
+        s.history.unshift(entry);
+        if (s.history.length > HISTORY_LIMIT) s.history.length = HISTORY_LIMIT;
+      });
     },
     deleteHistory(id) {
       set((s) => {
@@ -630,7 +735,200 @@ export const useApp = create<AppState>()(
   })),
 );
 
+const trustRequests = new Map<string, (choice: TrustChoice) => void>();
+const pendingTrust = new Map<string, Promise<TrustChoice>>();
+
+function settleTrustDialog(dialog: DialogState | null): void {
+  if (dialog?.type === "trustScripts") resolveTrust(dialog.key, "skip");
+}
+
+export function resolveTrust(key: string, choice: TrustChoice): void {
+  const resolve = trustRequests.get(key);
+  if (!resolve) return;
+  trustRequests.delete(key);
+  resolve(choice);
+  const dialog = useApp.getState().dialog;
+  if (dialog?.type === "trustScripts" && dialog.key === key) useApp.setState({ dialog: null });
+}
+
+export function askTrust(collectionId: string | null, sources: string[]): Promise<TrustChoice> {
+  const pending = collectionId ? pendingTrust.get(collectionId) : undefined;
+  if (pending) return pending;
+  const key = newId();
+  const choice = new Promise<TrustChoice>((resolve) => trustRequests.set(key, resolve));
+  if (collectionId) {
+    pendingTrust.set(collectionId, choice);
+    void choice.then(() => pendingTrust.delete(collectionId));
+  }
+  useApp.getState().openDialog({ type: "trustScripts", key, collectionId, sources });
+  return choice;
+}
+
+export function chainSources(chain: ScriptChain): string[] {
+  return [...new Set([...chain.pre, ...chain.post].map((source) => source.name))];
+}
+
+export function testSummary(tests: TestResult[]): Pick<HistoryEntry, "tests"> {
+  const counted = tests.filter((t) => !t.skipped);
+  if (counted.length === 0) return {};
+  const passed = counted.filter((t) => t.passed).length;
+  return { tests: { passed, failed: counted.length - passed } };
+}
+
+export function historyEntryFor(
+  name: string,
+  request: RequestDef,
+  source: TabSource | null,
+  result: ExecuteResult,
+): HistoryEntry | null {
+  if (!result.built) return null;
+  const entry: HistoryEntry = {
+    id: newId(),
+    at: new Date().toISOString(),
+    name,
+    request,
+    resolvedUrl: result.built.spec.url,
+    ...(source ? { source: { ...source } } : {}),
+    ...testSummary(result.tests),
+  };
+  if (result.response) {
+    entry.status = result.response.status;
+    entry.timeMs = result.response.timeMs;
+    entry.sizeBytes = result.response.sizeBytes;
+    return entry;
+  }
+  if (result.error && result.error.kind !== "cancelled") {
+    entry.error = result.error.message;
+    return entry;
+  }
+  return null;
+}
+
+export interface ExecuteInput {
+  collection: Collection | undefined;
+  ancestors: FolderItem[];
+  request: RequestDef;
+  requestName: string;
+  requestId: string;
+  sendId: string;
+  chain: ScriptChain;
+  iteration?: number;
+}
+
+export interface ExecuteResult {
+  built: BuildResult | null;
+  response: HttpResponseData | null;
+  error: HttpError | null;
+  tests: TestResult[];
+  logs: LogLine[];
+  scriptErrors: ScriptError[];
+}
+
+async function runChainSafely(scripts: ScriptChain["pre"], input: ScriptInput): Promise<ScriptRunResult> {
+  try {
+    return await runScriptChain(scriptEngine(), scripts, input);
+  } catch (error) {
+    return {
+      varOps: [],
+      local: input.local,
+      tests: [],
+      logs: [],
+      errors: [{ script: "engine", message: error instanceof Error ? error.message : String(error) }],
+    };
+  }
+}
+
+function scriptInput(
+  input: ExecuteInput,
+  event: ScriptInput["event"],
+  local: Record<string, string>,
+  request: ScriptInput["request"],
+  response?: HttpResponseData,
+): ScriptInput {
+  const state = useApp.getState();
+  const collection = input.collection && state.collections.find((c) => c.id === input.collection!.id);
+  const environment = state.environments.find((e) => e.id === state.activeEnvId);
+  return {
+    event,
+    info: { requestName: input.requestName, requestId: input.requestId, iteration: input.iteration ?? 0 },
+    scopes: scriptScopes(state.globals, collection, environment, state.local),
+    local,
+    request,
+    ...(response ? { response: toScriptResponse(response) } : {}),
+  };
+}
+
+export async function executeRequest(input: ExecuteInput, isCurrent: () => boolean): Promise<ExecuteResult | null> {
+  const tests: TestResult[] = [];
+  const logs: LogLine[] = [];
+  const scriptErrors: ScriptError[] = [];
+  const collect = (result: ScriptRunResult) => {
+    tests.push(...result.tests);
+    logs.push(...result.logs);
+    scriptErrors.push(...result.errors);
+    useApp.getState().applyVarOps(input.collection?.id, useApp.getState().activeEnvId, result.varOps);
+  };
+
+  let request = input.request;
+  let local: Record<string, string> = {};
+  if (input.chain.pre.length > 0) {
+    const pre = await runChainSafely(input.chain.pre, scriptInput(input, "prerequest", local, draftToScriptRequest(request)));
+    if (!isCurrent()) return null;
+    collect(pre);
+    local = pre.local;
+    if (pre.request) request = applyRequestEdits(request, pre.request);
+  }
+
+  const state = useApp.getState();
+  const collection = input.collection && state.collections.find((c) => c.id === input.collection!.id);
+  const vars = scopeVars(state, collection);
+  for (const [key, value] of Object.entries(local)) vars.set(key, value);
+  const { auth } = effectiveAuth(request.auth, input.ancestors, collection);
+
+  let built: BuildResult;
+  try {
+    built = buildRequest({ request, auth, vars, settings: state.settings });
+  } catch (error) {
+    return {
+      built: null,
+      response: null,
+      error: { kind: "invalidRequest", message: error instanceof Error ? error.message : String(error) },
+      tests,
+      logs,
+      scriptErrors,
+    };
+  }
+
+  let response: HttpResponseData | null = null;
+  let error: HttpError | null = null;
+  try {
+    response = await backend.send(input.sendId, built.spec);
+  } catch (raw) {
+    error = toHttpError(raw);
+  }
+  if (!isCurrent()) return null;
+
+  if (response && input.chain.post.length > 0) {
+    const post = await runChainSafely(
+      input.chain.post,
+      scriptInput(input, "test", local, specToScriptRequest(built.spec, request), response),
+    );
+    if (!isCurrent()) return null;
+    collect(post);
+  }
+
+  return { built, response, error, tests, logs, scriptErrors };
+}
+
 /* ---------- Derived state ---------- */
+
+export function scopeVars(
+  state: Pick<AppState, "globals" | "environments" | "activeEnvId" | "local">,
+  collection: Collection | undefined,
+): VarMap {
+  const environment = state.environments.find((e) => e.id === state.activeEnvId);
+  return varsFor(state.globals, collection, environment, state.local);
+}
 
 export interface TabContext {
   collection: Collection;

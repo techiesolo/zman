@@ -15,12 +15,17 @@ Runs on Linux (built for Ubuntu) and macOS. Built with Tauri 2 (Rust) and React.
 - **Authorization**: Basic, Bearer token and API key (header or query), set on a request or
   inherited from its folder or collection.
 - **Variables**: `{{name}}` anywhere in the URL, headers, body and auth. Scopes, lowest to highest
-  priority: globals, collection, active environment. Unresolved names are underlined in red.
+  priority: globals, collection, active environment. Each variable has a shared value and an
+  optional current value that stays on this computer. Unresolved names are underlined in red.
   Built in: `{{$guid}}`, `{{$randomUUID}}`, `{{$timestamp}}`, `{{$isoTimestamp}}`, `{{$randomInt}}`.
 - **Responses**: status, time and size; body as pretty-printed or raw text, or as a sandboxed HTML
   preview (scripts do not run); headers; cookies; copy or save to a file.
 - **Tabs and history**: several requests open at once, unsaved-change markers, tabs restored on
   the next start, and the last 500 sent requests one click away.
+- **Scripts**: pre-request and post-response scripts on requests, folders and collections, with
+  `pm.test`, `pm.expect`, `pm.response`, `pm.request`, variables and crypto-js. See [Scripts](#scripts).
+- **Runner**: run the saved requests of a collection or folder in order, scripts included, with a
+  pass/fail report. "Run collection…" / "Run folder…" in the sidebar menu.
 - **Postman import**: collections in the v2.1 and v2.0 formats, environment files and globals
   files. Drop the files on the Import dialog, choose them, or paste the JSON.
 - **Postman export**: a collection as a v2.1 file, an environment as a Postman environment file.
@@ -31,11 +36,60 @@ Runs on Linux (built for Ubuntu) and macOS. Built with Tauri 2 (Rust) and React.
 
 ### Not supported
 
-- Pre-request and test scripts (`pm.*`) are not run. They are kept as imported and written back
-  on export, and the Import dialog tells you which collections contain them.
+- Parts of the Postman script API: `pm.sendRequest`, `setNextRequest`, `pm.cookies`,
+  `pm.visualizer`, `pm.vault`, and modules other than `crypto-js` and `chai`. See [Scripts](#scripts).
 - OAuth 2.0 and the other Postman auth types beyond Basic, Bearer and API key. They are also kept
   for export; requests that use them are sent without authorization.
-- WebSocket, gRPC, the collection runner, mock servers and saved example responses.
+- WebSocket, gRPC, mock servers and saved example responses. The runner has no iterations or
+  data files.
+
+## Scripts
+
+Requests, folders and collections each have a pre-request and a post-response script (the
+Scripts tab of a request, or the Scripts section of a folder or collection). For one send they
+run in this order: collection, folders from the outermost in, then the request; the
+post-response scripts run the same way once the response has arrived. Results show under Tests
+and Console in the response panel.
+
+Scripts run in a QuickJS interpreter inside a Web Worker. They cannot reach the network, your
+files or the rest of the app; each script may run for 5 seconds. A script that fails is reported
+and the request is still sent.
+
+Supported:
+
+- `pm.test`, `pm.test.skip`, `pm.expect` (Chai 4, as in Postman), `pm.response` (`code`,
+  `status`, `headers`, `responseTime`, `responseSize`, `text()`, `json()`, and
+  `pm.response.to.have.status/header/body/jsonBody`, `pm.response.to.be.ok/success/error/clientError/serverError/json`).
+- `pm.request`: read in both scripts; in a pre-request script change `method`, `url`, `headers`
+  (`add`, `upsert`, `remove`) and a raw body. Changes apply to the request being sent, not to the
+  saved request.
+- `pm.environment`, `pm.collectionVariables`, `pm.globals` (`get`, `set`, `unset`, `has`,
+  `clear`, `toObject`), and `pm.variables` (all scopes; `set` lasts for this send only).
+- `pm.info`, `console.log/info/warn/error`, `require('crypto-js')`, `require('chai')`,
+  `CryptoJS`, `atob`, `btoa`.
+- The older API: `tests["name"] = …`, `responseBody`, `responseCode`, `responseHeaders`,
+  `responseTime`, `postman.setEnvironmentVariable` and the other `postman.*` variable calls.
+
+Not supported, and failing with "… is not supported in zman": `pm.sendRequest`,
+`pm.execution.setNextRequest`, `postman.setNextRequest`, `pm.cookies`, `pm.visualizer`,
+`pm.vault`, other modules, and tests that wait on promises. The Import dialog lists what an
+imported collection uses from this list.
+
+**Where values go.** A script that sets a variable writes its current value (see
+[Where your data is](#where-your-data-is)), never the shared value, so tokens set by scripts
+are not exported. Setting a name that does not exist adds it with an empty shared value.
+`unset` clears the current value.
+
+**Runner.** The runner sends the saved version of each ticked request, one after another, and
+values set by one request's scripts are visible to the next. A request fails when it cannot be
+sent, a script throws, or a test fails; an HTTP error status alone is not a failure. Options:
+stop at the first failure, and a delay between requests. Every request also goes into history.
+
+**Trust.** Imported collections, and collections from earlier versions of zman, start
+untrusted. The first time one of their scripts would run, zman asks whether to run it; "Send
+without scripts" sends the request as is. The choice to trust is kept, and can be changed under
+the collection's General settings. A trusted script can read your variables, tokens included,
+and put them into a request, so only trust collections from people you trust.
 
 ## Install
 
@@ -99,12 +153,18 @@ to CORS. It exists for working on the interface; use the desktop app for real wo
 collections/<id>.json     one file per collection
 environments/<id>.json    one file per environment
 globals.json              global variables
+local.json                current values of variables, for this computer only
 history.json              the last 500 sent requests
 state.json                open tabs, active environment, settings, layout
 ```
 
 The files are plain JSON. To back up or move your data, copy the folder while the app is closed.
 Settings shows the exact path.
+
+A variable has a shared value, kept in its collection, environment or globals file and written to
+exports, and can have a current value, kept in `local.json`. The current value wins when set. Put
+tokens and passwords in current values: they are never exported, and `local.json` is the one file
+to leave out if you copy or sync the collection and environment files to another computer.
 
 **Variable values, tokens and passwords are stored as plain text** in these files, and sent
 requests (including their headers) are kept in `history.json`. Cookies are kept in memory only

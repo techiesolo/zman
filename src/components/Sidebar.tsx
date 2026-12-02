@@ -11,6 +11,7 @@ import {
   Globe,
   MoreHorizontal,
   Pencil,
+  Play,
   Plus,
   Search,
   Settings2,
@@ -275,6 +276,7 @@ function CollectionNode({ collection }: { collection: Collection }) {
   const entries: MenuEntry[] = [
     { label: "Add request", icon: <FilePlus2 size={14} />, onSelect: newRequest },
     { label: "Add folder", icon: <FolderPlus size={14} />, onSelect: () => tree.setRenaming(app.addFolder(id, null)) },
+    { label: "Run collection…", icon: <Play size={14} />, onSelect: () => app.openDialog({ type: "runner", collectionId: id, folderId: null }) },
     "separator",
     {
       label: "Edit auth & variables",
@@ -409,6 +411,7 @@ function ItemNode({ collectionId, parentId, index, item, depth, forceShow }: Ite
           icon: <FolderPlus size={14} />,
           onSelect: () => tree.setRenaming(app.addFolder(collectionId, item.id)),
         },
+        { label: "Run folder…", icon: <Play size={14} />, onSelect: () => app.openDialog({ type: "runner", collectionId, folderId: item.id }) },
         "separator",
         {
           label: "Edit auth",

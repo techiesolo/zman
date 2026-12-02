@@ -3,11 +3,12 @@ import { useEffect, useMemo, useState, type ClipboardEvent } from "react";
 import { effectiveAuth } from "../lib/buildRequest";
 import { CurlParseError, looksLikeCurl, parseCurl } from "../lib/curl/parse";
 import { setUrlQuery, syncParamsFromUrl, syncPathVars } from "../lib/url";
-import { kv } from "../model/factory";
+import { hasScripts, kv } from "../model/factory";
 import { HTTP_METHODS, type RequestDef } from "../model/types";
 import { isTabDirty, tabContext, useApp, type Tab } from "../store/app";
 import { AuthEditor } from "./AuthEditor";
 import { BodyEditor } from "./BodyEditor";
+import { ScriptEditor } from "./ScriptEditor";
 import { methodColor, TabStrip, type TabOption } from "./ui/bits";
 import { KVTable } from "./ui/KVTable";
 import { Dropdown, type MenuEntry } from "./ui/Menu";
@@ -19,7 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import { OptionSelect } from "@/components/ui/OptionSelect";
 import { ButtonGroup } from "@/components/ui/button-group";
 
-type Section = "params" | "auth" | "headers" | "body";
+type Section = "params" | "auth" | "headers" | "body" | "scripts";
 
 /** The section each tab was last showing, for the lifetime of the window. */
 const lastSection = new Map<string, Section>();
@@ -98,7 +99,7 @@ export function RequestEditor({ tabId }: { tabId: string }) {
     event.preventDefault();
     try {
       const { request, warnings } = parseCurl(text);
-      update((d) => void Object.assign(d, request));
+      update((d) => void Object.assign(d, { ...request, scripts: d.scripts }));
       app.toast(
         warnings.length > 0 ? `Imported the cURL command. ${warnings.join(" ")}` : "Imported the cURL command.",
         warnings.length > 0 ? "info" : "success",
@@ -119,6 +120,7 @@ export function RequestEditor({ tabId }: { tabId: string }) {
     { id: "auth", label: "Authorization", badge: authInUse },
     { id: "headers", label: "Headers", badge: draft.headers.filter((h) => h.enabled && h.key !== "").length },
     { id: "body", label: "Body", badge: draft.body.mode !== "none" },
+    { id: "scripts", label: "Scripts", badge: hasScripts(draft.scripts) },
   ];
 
   const methods: string[] = [...HTTP_METHODS];
@@ -305,6 +307,15 @@ export function RequestEditor({ tabId }: { tabId: string }) {
         )}
 
         {section === "body" && <BodyEditor body={draft.body} onChange={(recipe) => update((d) => recipe(d.body))} />}
+
+        {section === "scripts" && (
+          <ScriptEditor
+            key={tabId}
+            scripts={draft.scripts}
+            onChange={(scripts) => update((d) => void (d.scripts = scripts))}
+            hint={context ? "Folder and collection scripts run around these." : "Runs in a sandbox: no network or files."}
+          />
+        )}
       </div>
     </div>
   );

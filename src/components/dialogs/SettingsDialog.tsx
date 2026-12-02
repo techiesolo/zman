@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { backend } from "../../backend";
 import { stepZoom, ZOOM_MAX, ZOOM_MIN } from "../../lib/zoom";
 import type { ProxySetting, Settings } from "../../model/types";
+import { browserEngine, ENGINE_VERSION, selfTest } from "../../script/client";
 import { useApp } from "../../store/app";
 import { copyText } from "../ui/bits";
 import { Modal } from "../ui/Modal";
@@ -19,6 +20,40 @@ function Row({ title, hint, children }: { title: string; hint?: string; children
       </div>
       <div className="flex flex-none items-center">{children}</div>
     </div>
+  );
+}
+
+type EngineCheck = { state: "idle" } | { state: "running" } | { state: "ready"; ms: number } | { state: "failed"; message: string };
+
+function engineCheckText(check: EngineCheck): string {
+  switch (check.state) {
+    case "idle":
+      return "Runs pre-request and test scripts in a sandbox.";
+    case "running":
+      return "Testing…";
+    case "ready":
+      return `Ready: ${ENGINE_VERSION}, ${check.ms} ms.`;
+    case "failed":
+      return `Not working: ${check.message}`;
+  }
+}
+
+function ScriptEngineRow() {
+  const [check, setCheck] = useState<EngineCheck>({ state: "idle" });
+  const run = async () => {
+    setCheck({ state: "running" });
+    try {
+      setCheck({ state: "ready", ms: await selfTest(browserEngine()) });
+    } catch (error) {
+      setCheck({ state: "failed", message: error instanceof Error ? error.message : String(error) });
+    }
+  };
+  return (
+    <Row title="Script engine" hint={engineCheckText(check)}>
+      <Button type="button" variant="outline" disabled={check.state === "running"} onClick={run}>
+        Test
+      </Button>
+    </Row>
   );
 }
 
@@ -176,6 +211,8 @@ export function SettingsDialog() {
             Clear cookies
           </Button>
         </Row>
+
+        <ScriptEngineRow />
 
         <Row
           title="Your data"

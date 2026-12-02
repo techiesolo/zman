@@ -1,5 +1,6 @@
 import type { Auth, Body, Collection, Environment, Item, KV, RequestDef } from "../../model/types";
 import { splitUrl } from "../url";
+import { lowerScripts } from "./scripts";
 
 export const POSTMAN_SCHEMA_V21 = "https://schema.getpostman.com/json/collection/v2.1.0/collection.json";
 
@@ -18,7 +19,8 @@ export function exportCollection(collection: Collection): Obj {
   };
   const auth = exportAuth(collection.auth);
   if (auth && collection.auth.type !== "none") out.auth = auth;
-  if (collection.postman?.event) out.event = collection.postman.event;
+  const collectionEvents = lowerScripts(collection.scripts, collection.postman?.event);
+  if (collectionEvents) out.event = collectionEvents;
   if (collection.variables.length > 0) {
     out.variable = collection.variables.map((v) => ({
       key: v.key,
@@ -35,11 +37,13 @@ function exportItem(item: Item): Obj {
     if (item.description) out.description = item.description;
     const auth = exportAuth(item.auth);
     if (auth) out.auth = auth;
-    if (item.postman?.event) out.event = item.postman.event;
+    const folderEvents = lowerScripts(item.scripts, item.postman?.event);
+    if (folderEvents) out.event = folderEvents;
     return out;
   }
   const out: Obj = { name: item.name };
-  if (item.postman?.event) out.event = item.postman.event;
+  const requestEvents = lowerScripts(item.request.scripts, item.postman?.event);
+  if (requestEvents) out.event = requestEvents;
   if (item.postman?.protocolProfileBehavior) out.protocolProfileBehavior = item.postman.protocolProfileBehavior;
   out.request = exportRequest(item.request, item.description);
   out.response = item.postman?.response ?? [];

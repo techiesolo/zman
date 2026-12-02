@@ -1,7 +1,7 @@
 # Roadmap after 1.0: local values, captures, OAuth 2.0 client credentials, runner
 
 - Date: 2026-11-17
-- Status: decided
+- Status: decided — capture rules (1.2) and runner (1.4) superseded by `20261202-pm-scripts.md`
 
 ## Problem
 

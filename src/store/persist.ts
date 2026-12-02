@@ -1,9 +1,10 @@
 import type { StoreApi } from "zustand";
 import { backend, type StoreKind } from "../backend";
 import { clampKvKey, KV_KEY_DEFAULT } from "../lib/layout";
+import { emptyLocalValues, isLocalValues, pruneLocalValues } from "../lib/localValues";
 import { findRequest } from "../lib/tree";
 import { clampZoom } from "../lib/zoom";
-import { emptyRequest, newId } from "../model/factory";
+import { emptyRequest, hasScripts, newId } from "../model/factory";
 import {
   DEFAULT_SETTINGS,
   type Collection,
@@ -13,6 +14,7 @@ import {
   type Settings,
 } from "../model/types";
 import { HISTORY_LIMIT, type AppState, type SidebarView, type Tab } from "./app";
+import { migrateCollection, scriptsOr } from "./migrate";
 
 /**
  * On disk the app is a set of small JSON documents:
@@ -20,6 +22,7 @@ import { HISTORY_LIMIT, type AppState, type SidebarView, type Tab } from "./app"
  *   collections/<id>    one Collection each
  *   environments/<id>   one Environment each
  *   app/globals         { variables }
+ *   app/local           current values of variables on this machine
  *   app/history         { entries }
  *   app/state           open tabs, settings and other UI state
  */
@@ -44,6 +47,7 @@ type Loaded = Pick<
   | "collections"
   | "environments"
   | "globals"
+  | "local"
   | "history"
   | "settings"
   | "tabs"
@@ -132,13 +136,13 @@ export async function loadAll(): Promise<{ state: Loaded; problems: string[] }> 
    * Reads one of the app documents. A broken one is copied aside before the
    * app starts over with defaults, since it would otherwise be overwritten.
    */
-  async function readAppDoc(id: string): Promise<Obj | null> {
+  async function readAppDoc(id: string, valid: (value: unknown) => boolean = isObj): Promise<Obj | null> {
     let text: string | null = null;
     try {
       text = await backend.storeRead("app", id);
       if (text === null) return null;
       const value: unknown = JSON.parse(text);
-      if (!isObj(value)) throw new Error("unexpected contents");
+      if (!isObj(value) || !valid(value)) throw new Error("unexpected contents");
       return value;
     } catch (error) {
       let note = "";
@@ -156,33 +160,42 @@ export async function loadAll(): Promise<{ state: Loaded; problems: string[] }> 
     }
   }
 
-  const [collectionDocs, environmentDocs, globalsDoc, historyDoc, stateDoc] = await Promise.all([
+  const [collectionDocs, environmentDocs, globalsDoc, localDoc, historyDoc, stateDoc] = await Promise.all([
     readDocs("collections", isCollection),
     readDocs("environments", isEnvironment),
     readAppDoc("globals"),
+    readAppDoc("local", isLocalValues),
     readAppDoc("history"),
     readAppDoc("state"),
   ]);
 
   const saved = (stateDoc ?? {}) as Partial<StateDoc>;
   const collections = byOrder(collectionDocs, saved.collectionOrder);
-  for (const collection of collections) collection.auth ??= { type: "none" };
+  for (const collection of collections) {
+    collection.auth ??= { type: "none" };
+    migrateCollection(collection);
+  }
+  const savedRequest = (source: unknown) => {
+    if (!isObj(source) || typeof source.collectionId !== "string" || typeof source.requestId !== "string") return null;
+    return findRequest(
+      collections.find((c) => c.id === source.collectionId),
+      source.requestId,
+    );
+  };
   const environments = byOrder(environmentDocs, saved.environmentOrder);
 
   const tabs: Tab[] = [];
   for (const raw of Array.isArray(saved.tabs) ? saved.tabs : []) {
     if (!isTab(raw)) continue;
-    const tab: Tab = { ...raw, draft: { ...emptyRequest(), ...raw.draft }, source: raw.source ?? null, touched: !!raw.touched };
+    const saved = savedRequest(raw.source);
+    const draft = { ...emptyRequest(), ...raw.draft, scripts: scriptsOr(raw.draft.scripts, saved?.request.scripts) };
+    const tab: Tab = { ...raw, draft, source: raw.source ?? null, touched: !!raw.touched };
     if (tab.source) {
-      const source = tab.source;
-      const exists = findRequest(
-        collections.find((c) => c.id === source.collectionId),
-        source.requestId,
-      );
       // Its collection is gone from disk: keep the work as an unsaved tab.
-      if (!exists) {
+      if (!saved) {
         tab.source = null;
         tab.touched = true;
+        if (hasScripts(tab.draft.scripts)) tab.untrustedScripts = true;
       }
     }
     if (tabs.some((t) => t.id === tab.id)) tab.id = newId();
@@ -201,8 +214,15 @@ export async function loadAll(): Promise<{ state: Loaded; problems: string[] }> 
   const views: SidebarView[] = ["collections", "environments", "history"];
   const settings: Settings = { ...DEFAULT_SETTINGS, ...(isObj(saved.settings) ? (saved.settings as Partial<Settings>) : {}) };
   settings.zoom = clampZoom(settings.zoom);
+  const globals = isRows(globalsDoc?.variables) ? globalsDoc.variables : [];
+  const local = isLocalValues(localDoc)
+    ? pruneLocalValues(localDoc, { globals, collections, environments })
+    : emptyLocalValues();
   const history = Array.isArray(historyDoc?.entries)
-    ? (historyDoc.entries as HistoryEntry[]).filter((e) => isObj(e) && isObj(e.request)).slice(0, HISTORY_LIMIT)
+    ? (historyDoc.entries as HistoryEntry[])
+        .filter((e) => isObj(e) && isObj(e.request))
+        .slice(0, HISTORY_LIMIT)
+        .map((e) => ({ ...e, request: { ...e.request, scripts: scriptsOr(e.request.scripts, savedRequest(e.source)?.request.scripts) } }))
     : [];
 
   return {
@@ -210,7 +230,8 @@ export async function loadAll(): Promise<{ state: Loaded; problems: string[] }> 
     state: {
       collections,
       environments,
-      globals: isRows(globalsDoc?.variables) ? globalsDoc.variables : [],
+      globals,
+      local,
       history,
       settings,
       tabs,
@@ -270,6 +291,7 @@ export function startPersistence(store: StoreApi<AppState>, onError: (message: s
       return doc ? json(doc) : null;
     }
     if (id === "globals") return json({ variables: state.globals });
+    if (id === "local") return json(pruneLocalValues(state.local, state));
     if (id === "history") return json({ entries: state.history });
     return json(stateDoc(state));
   };
@@ -321,6 +343,7 @@ export function startPersistence(store: StoreApi<AppState>, onError: (message: s
     diff("collections", state.collections, prev.collections);
     diff("environments", state.environments, prev.environments);
     if (state.globals !== prev.globals) mark("app", "globals");
+    if (state.local !== prev.local) mark("app", "local");
     if (state.history !== prev.history) mark("app", "history");
     if (
       state.settings !== prev.settings ||

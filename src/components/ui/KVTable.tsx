@@ -1,4 +1,4 @@
-import { File as FileIcon, Trash2, X } from "lucide-react";
+import { File as FileIcon, RotateCcw, Trash2, X } from "lucide-react";
 import { useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { backend } from "../../backend";
 import { KV_KEY_DEFAULT, kvKeyFromPointer } from "../../lib/layout";
@@ -11,6 +11,11 @@ import { Tip } from "@/components/ui/tip";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "./checkbox";
 import { OptionSelect } from "./OptionSelect";
+
+export interface CurrentValues {
+  values: Record<string, string> | undefined;
+  onChange(id: string, value: string | undefined): void;
+}
 
 interface KVTableProps<T extends KV> {
   rows: T[];
@@ -25,6 +30,7 @@ interface KVTableProps<T extends KV> {
   fileParts?: boolean;
   /** Color `{{variables}}` in keys and values. Off for variable definitions' keys. */
   variablesInKey?: boolean;
+  current?: CurrentValues;
   ariaLabel: string;
 }
 
@@ -46,6 +52,7 @@ export function KVTable<T extends KV>({
   fixedKeys = false,
   fileParts = false,
   variablesInKey = true,
+  current,
   ariaLabel,
 }: KVTableProps<T>) {
   const ghostId = useRef(newId());
@@ -63,7 +70,10 @@ export function KVTable<T extends KV>({
   const table = useRef<HTMLDivElement>(null);
   const kvKey = useApp((s) => s.layout.kvKey);
   const side = fixedKeys ? 0 : 30;
-  const columns = `${fixedKeys ? "" : "30px "}minmax(0,${kvKey}fr) minmax(0,${1 - kvKey}fr)${fixedKeys ? "" : " 30px"}`;
+  const valueColumns = current
+    ? `minmax(0,${(1 - kvKey) / 2}fr) minmax(0,${(1 - kvKey) / 2}fr)`
+    : `minmax(0,${1 - kvKey}fr)`;
+  const columns = `${fixedKeys ? "" : "30px "}minmax(0,${kvKey}fr) ${valueColumns}${fixedKeys ? "" : " 30px"}`;
 
   const startColumnDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
     event.preventDefault();
@@ -106,6 +116,13 @@ export function KVTable<T extends KV>({
         <div role="columnheader" className="border-l border-border px-2 py-1.5">
           {valueLabel}
         </div>
+        {current && (
+          <div role="columnheader" className="border-l border-border px-2 py-1.5">
+            <Tip label="Kept on this computer only: never exported or synced. Scripts write here.">
+              <span>Current value</span>
+            </Tip>
+          </div>
+        )}
         {!fixedKeys && <div />}
       </div>
 
@@ -197,6 +214,16 @@ export function KVTable<T extends KV>({
               )}
             </div>
 
+            {current && (
+              <CurrentValueCell
+                row={row}
+                isGhost={isGhost}
+                value={current.values?.[row.id]}
+                onChange={(value) => current.onChange(row.id, value)}
+                className={`${cell} ${dim}`}
+              />
+            )}
+
             {!fixedKeys && (
               <div className="flex items-center justify-center">
                 {!isGhost && (
@@ -216,6 +243,39 @@ export function KVTable<T extends KV>({
           </div>
         );
       })}
+    </div>
+  );
+}
+
+function CurrentValueCell({
+  row,
+  isGhost,
+  value,
+  onChange,
+  className,
+}: {
+  row: KV;
+  isGhost: boolean;
+  value: string | undefined;
+  onChange(value: string | undefined): void;
+  className: string;
+}) {
+  if (isGhost) return <div role="cell" className={className} />;
+  return (
+    <div role="cell" className={className}>
+      <VarInput
+        value={value ?? ""}
+        onChange={(next) => onChange(next)}
+        placeholder={value === "" ? "Empty" : row.value || "Current value"}
+        ariaLabel={`Current value of ${row.key || "row"}`}
+      />
+      {value !== undefined && (
+        <Tip label="Reset to the shared value">
+          <Button type="button" variant="ghost" size="icon" aria-label={`Reset ${row.key || "row"}`} onClick={() => onChange(undefined)}>
+            <RotateCcw size={13} />
+          </Button>
+        </Tip>
+      )}
     </div>
   );
 }

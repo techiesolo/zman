@@ -12,6 +12,7 @@ export default defineConfig({
     strictPort: true,
     watch: { ignored: ["**/src-tauri/**"] },
   },
+  worker: { format: "es" },
   build: {
     target: "safari15",
     chunkSizeWarningLimit: 1500,

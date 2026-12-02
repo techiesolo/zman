@@ -1,4 +1,4 @@
-import type { Body, Collection, Environment, FolderItem, FormPart, KV, RequestDef, RequestItem } from "./types";
+import type { Body, Collection, Environment, FolderItem, FormPart, KV, RequestDef, RequestItem, Scripts } from "./types";
 
 export function newId(): string {
   return crypto.randomUUID();
@@ -27,6 +27,14 @@ export function emptyBody(): Body {
   };
 }
 
+export function emptyScripts(): Scripts {
+  return { pre: "", post: "" };
+}
+
+export function hasScripts(scripts: Scripts | undefined): boolean {
+  return !!scripts && (scripts.pre.trim() !== "" || scripts.post.trim() !== "");
+}
+
 export function emptyRequest(): RequestDef {
   return {
     method: "GET",
@@ -36,6 +44,7 @@ export function emptyRequest(): RequestDef {
     headers: [],
     body: emptyBody(),
     auth: { type: "inherit" },
+    scripts: emptyScripts(),
   };
 }
 
@@ -48,7 +57,7 @@ export function newFolder(name = "New Folder"): FolderItem {
 }
 
 export function newCollection(name = "New Collection"): Collection {
-  return { id: newId(), name, auth: { type: "none" }, variables: [], items: [] };
+  return { id: newId(), name, auth: { type: "none" }, variables: [], items: [], trusted: true, format: 2 };
 }
 
 export function newEnvironment(name = "New Environment"): Environment {

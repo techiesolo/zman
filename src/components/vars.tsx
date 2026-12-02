@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo } from "react";
-import { buildVarMap, type VarMap } from "../lib/variables";
+import { varsFor } from "../lib/localValues";
+import type { VarMap } from "../lib/variables";
 import { useApp } from "../store/app";
 
 const EMPTY: VarMap = new Map();
@@ -17,9 +18,10 @@ export function useVars(): VarMap | null {
 /** Globals, then the collection's variables, then the active environment's. */
 export function useScopeVars(collectionId: string | null | undefined): VarMap {
   const globals = useApp((s) => s.globals);
-  const collectionVars = useApp((s) => (collectionId ? s.collections.find((c) => c.id === collectionId)?.variables : undefined));
-  const envVars = useApp((s) => s.environments.find((e) => e.id === s.activeEnvId)?.variables);
-  return useMemo(() => buildVarMap(globals, collectionVars, envVars), [globals, collectionVars, envVars]);
+  const collection = useApp((s) => (collectionId ? s.collections.find((c) => c.id === collectionId) : undefined));
+  const environment = useApp((s) => s.environments.find((e) => e.id === s.activeEnvId));
+  const local = useApp((s) => s.local);
+  return useMemo(() => varsFor(globals, collection, environment, local), [globals, collection, environment, local]);
 }
 
 export { EMPTY as NO_VARS };
